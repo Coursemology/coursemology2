@@ -3,49 +3,51 @@ class Course::GradebookController < Course::ComponentController
   include Course::Gradebook::WeightParsingConcern
 
   before_action :authorize_read_gradebook!
-  before_action :preload_levels, only: [:index]
+  before_action :preload_levels, only: [:index, :update_weights]
 
   def index
     respond_to do |format|
-      format.json do
-        @weighted_view_enabled = @settings.weighted_view_enabled
-        @published_assessments = fetch_published_assessments
-        @categories, @tabs = fetch_categories_and_tabs
-        @students = fetch_students
-        @course_max_level = [current_course.levels.count - 1, 0].max
-        assessment_ids = @published_assessments.pluck(:id)
-        load_weighted_view(assessment_ids) if @weighted_view_enabled
-        load_grades(assessment_ids)
-        @student_level_contributions = compute_student_level_contributions
-        load_externals
-      end
+      format.json { load_gradebook }
     end
   end
 
+  # Responds with the index payload, so the client takes the saved weights and each student's
+  # level contribution from the server instead of re-deriving them.
   def update_weights
     authorize! :manage_gradebook_weights, current_course
-    @updates = (update_weights_params[:weights] || []).map { |entry| parse_weight_entry(entry) }
-    @level_config = persist_weight_updates(@updates)
-    render 'update_weights'
+    updates = (update_weights_params[:weights] || []).map { |entry| parse_weight_entry(entry) }
+    persist_weight_updates(updates)
+    load_gradebook
+    render 'index'
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound, ArgumentError => e
     render json: { errors: { base: e.message } }, status: :unprocessable_entity
   end
 
   private
 
+  def load_gradebook
+    @weighted_view_enabled = @settings.weighted_view_enabled
+    @published_assessments = fetch_published_assessments
+    @categories, @tabs = fetch_categories_and_tabs
+    @students = fetch_students
+    @course_max_level = [current_course.levels.count - 1, 0].max
+    assessment_ids = @published_assessments.pluck(:id)
+    load_weighted_view(assessment_ids) if @weighted_view_enabled
+    load_grades(assessment_ids)
+    @student_level_contributions = compute_student_level_contributions
+    load_externals
+  end
+
   # Persists tab weights, external-assessment weights (negative tab ids), and the optional
   # level contribution atomically, so a mixed save from the single weights request can't desync.
-  # Returns the persisted LevelConfig, or nil when no levelContribution was sent.
   def persist_weight_updates(updates)
     external_updates, tab_updates = updates.partition { |entry| entry[:tab_id] < 0 }
-    level_config = nil
     ActiveRecord::Base.transaction do
       Course::Gradebook::TabContribution.bulk_update(course: current_course, updates: tab_updates)
       Course::Gradebook::ExternalContribution.bulk_update(course: current_course, updates: external_updates)
-      level_config = persist_level_contribution
+      persist_level_contribution
       persist_cap_total
     end
-    level_config
   end
 
   # Persists the gradebook-wide cap-at-100 policy flag. Skipped when the client

@@ -478,7 +478,7 @@ RSpec.describe Course::GradebookController, type: :controller do
           expect(response).to have_http_status(:ok)
         end
 
-        it 'echoes capTotal, persists it, and leaves it untouched when later omitted' do
+        it 'returns capTotal, persists it, and leaves it untouched when later omitted' do
           patch :update_weights,
                 params: { course_id: course.id, weights: [], capTotal: true },
                 format: :json
@@ -549,19 +549,18 @@ RSpec.describe Course::GradebookController, type: :controller do
         it 'treats an omitted weights param as a no-op rather than a 500' do
           patch :update_weights, params: { course_id: course.id }, format: :json
           expect(response).to have_http_status(:ok)
-          expect(JSON.parse(response.body)['weights']).to eq([])
+          expect(Course::Gradebook::TabContribution.where(course: course)).to be_empty
         end
 
-        it 'rounds the echoed weight to 2dp so it matches the stored DECIMAL(5,2)' do
+        it 'rounds the weight to 2dp so it matches the stored DECIMAL(5,2)' do
           patch :update_weights,
                 params: { course_id: course.id, weights: [tabId: tab1.id, weight: 33.333] },
                 format: :json
           expect(response).to have_http_status(:ok)
-          expect(JSON.parse(response.body)['weights'].first['weight']).to eq(33.33)
           expect(weight_for(tab1)).to eq(33.33)
         end
 
-        it 'persists an enabled levelContribution and echoes it back' do
+        it 'persists an enabled levelContribution' do
           patch :update_weights, params: {
             course_id: course.id,
             weights: [],
@@ -581,9 +580,6 @@ RSpec.describe Course::GradebookController, type: :controller do
           expect(config.enabled).to eq(true)
           expect(config.formula).to eq('min(level, 30) * 0.05')
           expect(config.weight).to eq(8)
-          echoed = JSON.parse(response.body)['levelContribution']
-          expect(echoed).to include('enabled' => true, 'weight' => 8.0)
-          expect(echoed).not_to have_key('maxLevel')
         end
 
         it 'persists the clamp flag sent in the levelContribution payload' do
@@ -597,7 +593,6 @@ RSpec.describe Course::GradebookController, type: :controller do
           }, as: :json
           expect(response).to have_http_status(:ok)
           expect(course.reload.gradebook_level_config.clamp).to eq(false)
-          expect(JSON.parse(response.body)['levelContribution']).to include('clamp' => false)
         end
 
         it 'rejects an enabled levelContribution with a blank formula (422)' do
@@ -612,7 +607,6 @@ RSpec.describe Course::GradebookController, type: :controller do
         it 'leaves the config untouched when no levelContribution is sent' do
           patch :update_weights, params: { course_id: course.id, **valid_payload }, format: :json
           expect(response).to have_http_status(:ok)
-          expect(JSON.parse(response.body)).not_to have_key('levelContribution')
           expect(course.reload.gradebook_level_config).to be_nil
         end
 
@@ -691,14 +685,12 @@ RSpec.describe Course::GradebookController, type: :controller do
 
         before { controller_sign_in(controller, manager.user) }
 
-        it 'persists keepHighest and echoes it back' do
+        it 'persists keepHighest' do
           post :update_weights, as: :json, params: {
             course_id: course.id,
             weights: [{ tabId: tab.id, weight: '50', weightMode: 'equal', keepHighest: 2 }]
           }
           expect(response).to have_http_status(:ok)
-          body = JSON.parse(response.body)
-          expect(body['weights'].first['keepHighest']).to eq(2)
           expect(Course::Gradebook::TabContribution.find_by(tab_id: tab.id).keep_highest).to eq(2)
         end
       end
@@ -713,7 +705,7 @@ RSpec.describe Course::GradebookController, type: :controller do
 
         before { controller_sign_in(controller, manager.user) }
 
-        it 'persists custom mode + assessment weights and echoes them back' do
+        it 'persists custom mode + assessment weights' do
           patch :update_weights, as: :json, params: {
             course_id: course.id,
             weights: [
@@ -725,14 +717,9 @@ RSpec.describe Course::GradebookController, type: :controller do
             ]
           }
           expect(response).to have_http_status(:ok)
-          body = JSON.parse(response.body)
-          entry = body['weights'].first
-          expect(entry['weightMode']).to eq('custom')
-          expect(entry['assessmentWeights']).to contain_exactly(
-            { 'assessmentId' => a1.id, 'weight' => 30.0 },
-            { 'assessmentId' => a2.id, 'weight' => 20.0 }
-          )
+          expect(Course::Gradebook::TabContribution.find_by(tab_id: tab.id).weight_mode).to eq('custom')
           expect(a1.reload.gradebook_assessment_contribution.weight).to eq(30.0)
+          expect(a2.reload.gradebook_assessment_contribution.weight).to eq(20.0)
         end
 
         it 'returns 422 when custom weights do not sum to the tab total' do
@@ -746,7 +733,7 @@ RSpec.describe Course::GradebookController, type: :controller do
           expect(response).to have_http_status(:unprocessable_content)
         end
 
-        it 'persists and echoes per-assessment exclusion in equal mode' do
+        it 'persists per-assessment exclusion in equal mode' do
           patch :update_weights, as: :json, params: {
             course_id: course.id,
             weights: [
@@ -757,8 +744,74 @@ RSpec.describe Course::GradebookController, type: :controller do
           expect(response).to have_http_status(:ok)
           expect(a1.reload.gradebook_assessment_contribution.excluded).to eq(true)
           expect(a2.reload.gradebook_assessment_contribution.excluded).to eq(false)
-          entry = JSON.parse(response.body)['weights'].first
-          expect(entry['excludedAssessmentIds']).to eq([a1.id])
+        end
+      end
+
+      # The client replaces its gradebook state with this response, so it must carry what was
+      # just saved, as index would render it.
+      describe 'the response' do
+        render_views
+
+        let(:category) { create(:course_assessment_category, course: course) }
+        let(:tab) { create(:course_assessment_tab, category: category) }
+        let!(:a1) { create(:course_assessment_assessment, :published_with_mcq_question, course: course, tab: tab) }
+        let!(:a2) { create(:course_assessment_assessment, :published_with_mcq_question, course: course, tab: tab) }
+        let!(:level1) { create(:course_level, course: course, experience_points_threshold: 100) }
+        let!(:student_cu) { create(:course_student, course: course) }
+        let!(:exp_record) do
+          create(:course_experience_points_record, course_user: student_cu, points_awarded: 500)
+        end
+
+        before do
+          ctx = Struct.new(:current_course, :key).new(course, Course::GradebookComponent.key)
+          Course::Settings::GradebookComponent.new(ctx).weighted_view_enabled = true
+          course.save!
+          # Formula 'level': the student at level 1 contributes 1.
+          Course::Gradebook::LevelConfig.upsert_for(
+            course: course,
+            attrs: { enabled: true, formula: 'level', formula_ast: { 'type' => 'var', 'name' => 'level' },
+                     weight: 10, show: false }
+          )
+          controller_sign_in(controller, manager.user)
+        end
+
+        it 'is the index payload with the saved weights and capTotal' do
+          patch :update_weights, as: :json, params: {
+            course_id: course.id,
+            weights: [
+              tabId: tab.id, weight: 50, weightMode: 'custom',
+              assessmentWeights: [{ assessmentId: a1.id, weight: 30 }, { assessmentId: a2.id, weight: 20 }]
+            ],
+            capTotal: true
+          }
+          expect(response).to have_http_status(:ok)
+          body = response.parsed_body
+          expect(body.keys).to include('categories', 'tabs', 'assessments', 'students', 'submissions')
+          expect(body['tabs'].find { |t| t['id'] == tab.id }).
+            to include('gradebookWeight' => 50.0, 'weightMode' => 'custom')
+          expect(body['assessments'].to_h { |a| [a['id'], a['gradebookWeight']] }).
+            to include(a1.id => 30.0, a2.id => 20.0)
+          expect(body['capTotal']).to eq(true)
+        end
+
+        it "carries each student's level contribution under the newly saved formula" do
+          patch :update_weights, as: :json, params: {
+            course_id: course.id,
+            weights: [],
+            levelContribution: {
+              enabled: true, formula: 'level * 5', weight: 3, show: false, clamp: true,
+              formulaAst: { type: 'binop', op: '*',
+                            left: { type: 'var', name: 'level' },
+                            right: { type: 'num', value: 5 } }
+            }
+          }
+          expect(response).to have_http_status(:ok)
+          body = response.parsed_body
+          expect(body['levelContribution']).
+            to include('enabled' => true, 'formula' => 'level * 5', 'weight' => 3.0, 'clamp' => true)
+          # Level 1 under the new formula is 5, clamped to the weight of 3. The old formula gives 1.
+          student_json = body['students'].find { |s| s['id'] == student_cu.user_id }
+          expect(student_json['levelContribution']).to eq(3.0)
         end
       end
     end

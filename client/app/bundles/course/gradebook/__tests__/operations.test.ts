@@ -367,64 +367,20 @@ describe('simple pass-through thunks', () => {
     });
   });
 
-  it('updateGradebookWeights wraps weights and dispatches updateTabWeights', async () => {
+  // The response is the index payload, so the saved weights and the server's
+  // per-student level contributions replace the store wholesale.
+  it('updateGradebookWeights wraps weights and dispatches saveGradebook with the response', async () => {
     const { dispatched, dispatch, getState } = passHarness();
     const spy = jest
       .spyOn(CourseAPI.gradebook, 'updateWeights')
-      .mockResolvedValue({ data: { weights: [] } } as never);
+      .mockResolvedValue({ data: { saved: true } } as never);
 
     await updateGradebookWeights([])(dispatch, getState, {});
 
     expect(spy).toHaveBeenCalledWith({ weights: [] });
-    expect(dispatched).toContainEqual({
-      type: 'course/gradebook/UPDATE_TAB_WEIGHTS',
-      payload: { weights: [] },
-    });
-  });
-
-  // The backend response does NOT echo formulaAst. The operation must merge the
-  // client-side formulaAst back into the dispatched payload so the reducer can
-  // optimistically recompute each student's levelContribution. Dispatching the
-  // raw response strands formulaAst undefined → reducer nulls every student.
-  it('merges formulaAst back into the dispatched updateTabWeights action', async () => {
-    const formulaAst = {
-      type: 'call2' as const,
-      fn: 'min' as const,
-      a: { type: 'var' as const, name: 'level' as const },
-      b: { type: 'num' as const, value: 30 },
-    };
-    jest.spyOn(CourseAPI.gradebook, 'updateWeights').mockResolvedValue({
-      data: {
-        weights: [],
-        levelContribution: {
-          enabled: true,
-          formula: 'min(level, 30)',
-          weight: 10,
-          show: false,
-        },
-      },
-    } as never);
-
-    const dispatched: { type: string; payload: unknown }[] = [];
-    const dispatch = ((a: { type: string; payload: unknown }) => {
-      dispatched.push(a);
-      return a;
-    }) as unknown as AppDispatch;
-
-    await updateGradebookWeights([], {
-      enabled: true,
-      formula: 'min(level, 30)',
-      formulaAst,
-      weight: 10,
-      show: false,
-      clamp: true,
-    })(dispatch, (() => ({})) as never, {});
-
-    expect(dispatched).toHaveLength(1);
-    const action = dispatched[0] as {
-      payload: { levelContribution: { formulaAst: unknown } };
-    };
-    expect(action.payload.levelContribution.formulaAst).toEqual(formulaAst);
+    expect(dispatched).toEqual([
+      { type: 'course/gradebook/SAVE_GRADEBOOK', payload: { saved: true } },
+    ]);
   });
 
   it('previewImport returns the API data without dispatching', async () => {
@@ -442,21 +398,18 @@ describe('simple pass-through thunks', () => {
 
 describe('updateGradebookWeights capTotal', () => {
   afterEach(() => jest.restoreAllMocks());
-  const UPDATE = 'course/gradebook/UPDATE_TAB_WEIGHTS';
 
-  it('sends capTotal in the request and dispatches the echoed value', async () => {
-    const { dispatched, dispatch, getState } = harness();
+  it('sends capTotal in the request', async () => {
+    const { dispatch, getState } = harness();
     const spy = jest
       .spyOn(CourseAPI.gradebook, 'updateWeights')
-      .mockResolvedValue({ data: { weights: [], capTotal: true } } as never);
+      .mockResolvedValue({ data: { capTotal: true } } as never);
 
     await updateGradebookWeights([], undefined, true)(dispatch, getState, {});
 
     expect(spy).toHaveBeenCalledWith(
       expect.objectContaining({ capTotal: true }),
     );
-    const updates = dispatched.filter((a) => a.type === UPDATE);
-    expect((updates[0].payload as { capTotal?: boolean }).capTotal).toBe(true);
   });
 
   it('omits capTotal from the request when it is not provided', async () => {

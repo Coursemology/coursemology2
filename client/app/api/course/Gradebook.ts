@@ -22,9 +22,7 @@ export default class GradebookAPI extends BaseCourseAPI {
     return this.client.get(this.#urlPrefix);
   }
 
-  updateWeights(
-    payload: UpdateWeightsPayload,
-  ): APIResponse<UpdateWeightsPayload> {
+  updateWeights(payload: UpdateWeightsPayload): APIResponse<GradebookData> {
     return this.client.patch(`${this.#urlPrefix}/weights`, payload);
   }
 

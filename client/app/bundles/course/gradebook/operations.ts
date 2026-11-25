@@ -26,17 +26,10 @@ export const updateGradebookWeights =
     const payload: UpdateWeightsPayload = { weights };
     if (levelContribution) payload.levelContribution = levelContribution;
     if (capTotal !== undefined) payload.capTotal = capTotal;
+    // The response is the index payload, so the saved weights and each student's
+    // level contribution come from the server rather than being re-derived here.
     const response = await CourseAPI.gradebook.updateWeights(payload);
-    // BE response does not echo formulaAst; merge it back so the store reducer
-    // can optimistically recompute per-student levelContribution without a refetch.
-    const responseData = { ...response.data };
-    if (levelContribution && responseData.levelContribution) {
-      responseData.levelContribution = {
-        ...responseData.levelContribution,
-        formulaAst: levelContribution.formulaAst,
-      };
-    }
-    dispatch(actions.updateTabWeights(responseData));
+    dispatch(actions.saveGradebook(response.data));
   };
 
 export const createExternalAssessment =
