@@ -11,6 +11,18 @@ class Course::GradebookController < Course::ComponentController
     end
   end
 
+  # Internal-assessment grades for the requested users. index leaves them out because they cost
+  # students x answers to compute. A POST, so the ids travel in the body: a whole class's ids
+  # outgrow the URL limits in front of Rails. Any course user's grades can be requested, staff
+  # included, though the tables show only students. Ids that aren't users of this course are
+  # ignored; intersecting with the course's users keeps the query bounded by course size.
+  def grades
+    @submissions = Course::Assessment::Submission.grade_summary(
+      student_ids: current_course.course_users.pluck(:user_id) & grades_params_student_ids,
+      assessment_ids: fetch_published_assessments.pluck(:id)
+    )
+  end
+
   # Responds with the index payload, so the client takes the saved weights and each student's
   # level contribution from the server instead of re-deriving them.
   def update_weights
@@ -33,7 +45,7 @@ class Course::GradebookController < Course::ComponentController
     @course_max_level = [current_course.levels.count - 1, 0].max
     assessment_ids = @published_assessments.pluck(:id)
     load_weighted_view(assessment_ids) if @weighted_view_enabled
-    load_grades(assessment_ids)
+    @assessment_max_grades = Course::Assessment.max_grades(assessment_ids)
     @student_level_contributions = compute_student_level_contributions
     load_externals
     load_tab_weights if @weighted_view_enabled
@@ -94,14 +106,6 @@ class Course::GradebookController < Course::ComponentController
                                 where(assessment_id: assessment_ids).index_by(&:assessment_id)
   end
 
-  def load_grades(assessment_ids)
-    @assessment_max_grades = Course::Assessment.max_grades(assessment_ids)
-    @submissions = Course::Assessment::Submission.grade_summary(
-      student_ids: @students.map(&:user_id),
-      assessment_ids: assessment_ids
-    )
-  end
-
   # Weights are stored as DECIMAL(5,2); round at the boundary so the echoed response
   # matches the persisted value and the custom-weight sum check stays exact at 2dp.
   def parse_weight_entry(entry)
@@ -129,6 +133,10 @@ class Course::GradebookController < Course::ComponentController
       weights: [:tabId, :weight, :weightMode, :keepHighest,
                 excludedAssessmentIds: [], assessmentWeights: [:assessmentId, :weight]]
     )
+  end
+
+  def grades_params_student_ids
+    Array(params.permit(studentIds: [])[:studentIds]).map(&:to_i)
   end
 
   def persist_level_contribution

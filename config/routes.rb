@@ -546,6 +546,7 @@ Rails.application.routes.draw do
 
       resource :gradebook, only: [] do
         get '/' => 'gradebook#index'
+        post '/grades' => 'gradebook#grades'
         patch '/weights' => 'gradebook#update_weights'
         resources :external_assessments, only: [:create, :update, :destroy] do
           member do
