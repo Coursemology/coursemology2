@@ -131,14 +131,10 @@ RSpec.describe Course::GradebookController, type: :controller do
           expect(student_data['level']).to be_a(Integer)
         end
 
-        it 'returns the correct grade in the submissions array' do
+        it 'leaves internal-assessment grades out of the submissions array' do
           subject
           data = JSON.parse(response.body)
-          sub = data['submissions'].find do |s|
-            s['studentId'] == student.user_id && s['assessmentId'] == assessment.id
-          end
-          expect(sub).not_to be_nil
-          expect(sub['grade'].to_f).to eq(5.0)
+          expect(data['submissions'].select { |s| s['assessmentId'] == assessment.id }).to be_empty
         end
 
         it 'returns a positive maxGrade for the assessment' do
@@ -269,64 +265,6 @@ RSpec.describe Course::GradebookController, type: :controller do
         end
       end
 
-      context 'with a graded submission where the answer grade is exactly 0' do
-        let(:manager) { create(:course_manager, course: course) }
-        let(:tab) { course.assessment_categories.first.tabs.first }
-        let!(:assessment) do
-          create(:course_assessment_assessment, :published_with_mcq_question,
-                 course: course, tab: tab)
-        end
-        let!(:student) { create(:course_student, course: course) }
-        let!(:submission) do
-          create(:course_assessment_submission, :graded,
-                 assessment: assessment, creator: student.user)
-        end
-
-        before do
-          submission.answers.update_all(grade: 0.0, current_answer: true)
-          controller_sign_in(controller, manager.user)
-        end
-
-        it 'returns grade 0 (not null) in the submissions array' do
-          subject
-          data = JSON.parse(response.body)
-          sub = data['submissions'].find do |s|
-            s['studentId'] == student.user_id && s['assessmentId'] == assessment.id
-          end
-          expect(sub).not_to be_nil
-          expect(sub['grade']).to eq(0.0)
-        end
-      end
-
-      context 'with a graded submission where answer grades are null (blank)' do
-        let(:manager) { create(:course_manager, course: course) }
-        let(:tab) { course.assessment_categories.first.tabs.first }
-        let!(:assessment) do
-          create(:course_assessment_assessment, :published_with_mcq_question,
-                 course: course, tab: tab)
-        end
-        let!(:student) { create(:course_student, course: course) }
-        let!(:submission) do
-          create(:course_assessment_submission, :graded,
-                 assessment: assessment, creator: student.user)
-        end
-
-        before do
-          submission.answers.update_all(grade: nil, current_answer: true)
-          controller_sign_in(controller, manager.user)
-        end
-
-        it 'returns null grade (not 0) in the submissions array' do
-          subject
-          data = JSON.parse(response.body)
-          sub = data['submissions'].find do |s|
-            s['studentId'] == student.user_id && s['assessmentId'] == assessment.id
-          end
-          expect(sub).not_to be_nil
-          expect(sub['grade']).to be_nil
-        end
-      end
-
       context 'when the course has an external assessment' do
         render_views
         let(:manager) { create(:course_manager, course: course) }
@@ -384,6 +322,125 @@ RSpec.describe Course::GradebookController, type: :controller do
           expect(course.assessment_categories.count).to eq(cat_count_before)
           expect(course.assessment_categories.where(title: 'External Assessments')).to be_empty
         end
+      end
+    end
+
+    describe 'POST #grades' do
+      render_views
+
+      let(:tab) { course.assessment_categories.first.tabs.first }
+      let!(:assessment) do
+        create(:course_assessment_assessment, :published_with_mcq_question, course: course, tab: tab)
+      end
+
+      # Creates a graded submission to `on` by `course_user`, whose current answers carry `grade`.
+      def grade!(course_user, grade: 5.0, on: assessment)
+        submission = create(:course_assessment_submission, :graded, assessment: on, creator: course_user.user)
+        submission.answers.update_all(grade: grade, current_answer: true)
+        submission
+      end
+
+      def request_grades(student_ids)
+        post :grades, params: { course_id: course.id, studentIds: student_ids }, as: :json
+      end
+
+      def grade_rows
+        response.parsed_body['submissions']
+      end
+
+      context 'when a manager requests grades' do
+        let(:manager) { create(:course_manager, course: course) }
+        let(:student) { create(:course_student, course: course) }
+
+        before { controller_sign_in(controller, manager.user) }
+
+        it "returns each requested student's grade with its submission id" do
+          submission = grade!(student)
+          request_grades([student.user_id])
+          expect(response).to have_http_status(:ok)
+          expect(grade_rows).to contain_exactly(
+            'submissionId' => submission.id, 'studentId' => student.user_id,
+            'assessmentId' => assessment.id, 'grade' => 5.0
+          )
+        end
+
+        it 'returns only the requested students' do
+          other = create(:course_student, course: course)
+          grade!(student)
+          grade!(other)
+          request_grades([student.user_id])
+          expect(grade_rows.map { |row| row['studentId'] }).to eq([student.user_id])
+        end
+
+        it "returns any course user's grades, staff and phantom students included" do
+          ta = create(:course_teaching_assistant, course: course)
+          phantom = create(:course_student, :phantom, course: course)
+          grade!(ta)
+          grade!(phantom)
+          request_grades([ta.user_id, phantom.user_id])
+          expect(grade_rows.map { |row| row['studentId'] }).to contain_exactly(ta.user_id, phantom.user_id)
+        end
+
+        # A submission needs its creator to be a course user, so an outsider can't hold a grade here
+        # to leak; assert the filter on what reaches the grade query instead.
+        it 'queries grades only for users of this course' do
+          other_course_user = create(:course_student, course: create(:course))
+          allow(Course::Assessment::Submission).to receive(:grade_summary).and_call_original
+          request_grades([student.user_id, other_course_user.user_id, create(:user).id])
+          expect(response).to have_http_status(:ok)
+          expect(Course::Assessment::Submission).to have_received(:grade_summary).
+            with(student_ids: [student.user_id], assessment_ids: [assessment.id])
+        end
+
+        it 'leaves out grades for unpublished assessments, as index leaves out their columns' do
+          unpublished = create(:course_assessment_assessment, :with_mcq_question, course: course, tab: tab)
+          grade!(student)
+          grade!(student, on: unpublished)
+          request_grades([student.user_id])
+          expect(grade_rows.map { |row| row['assessmentId'] }).to eq([assessment.id])
+        end
+
+        it 'returns grade 0, not null, when every answer scored 0' do
+          grade!(student, grade: 0.0)
+          request_grades([student.user_id])
+          expect(grade_rows.first['grade']).to eq(0.0)
+        end
+
+        it 'returns a null grade, not 0, when the answers are ungraded' do
+          grade!(student, grade: nil)
+          request_grades([student.user_id])
+          expect(grade_rows.first['grade']).to be_nil
+        end
+
+        it 'returns no grades when no ids are sent' do
+          grade!(student)
+          request_grades([])
+          expect(response).to have_http_status(:ok)
+          expect(grade_rows).to eq([])
+        end
+
+        # Export and larger pages ask for many students at once, so there is no per-request cap.
+        it "takes a whole class's ids in one request" do
+          grade!(student)
+          ids = (1..2000).to_a << student.user_id
+          request_grades(ids)
+          expect(response).to have_http_status(:ok)
+          expect(grade_rows.map { |row| row['studentId'] }).to eq([student.user_id])
+        end
+      end
+
+      context 'when a teaching assistant requests grades' do
+        let(:ta) { create(:course_teaching_assistant, course: course) }
+        before { controller_sign_in(controller, ta.user) }
+
+        it { expect { request_grades([]) }.to raise_error(CanCan::AccessDenied) }
+      end
+
+      context 'when a student requests grades' do
+        let(:student) { create(:course_student, course: course) }
+        before { controller_sign_in(controller, student.user) }
+
+        it { expect { request_grades([student.user_id]) }.to raise_error(CanCan::AccessDenied) }
       end
     end
 

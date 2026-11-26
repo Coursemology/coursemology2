@@ -82,20 +82,12 @@ json.students @students do |course_user|
   json.levelContribution @student_level_contributions[course_user.user_id]
 end
 
-json.submissions do
-  json.array!(@submissions) do |sub|
-    json.submissionId sub.submission_id
-    json.studentId sub.student_id
-    json.assessmentId sub.assessment_id
-    json.grade sub.grade&.to_f
-  end
-  @external_grades.each do |grade|
-    json.child! do
-      json.studentId grade.course_user.user_id
-      json.assessmentId(-grade.external_assessment_id)
-      json.grade grade.grade&.to_f
-    end
-  end
+# External-assessment grades only: internal-assessment grades come from the grades action, a page of
+# students at a time.
+json.submissions @external_grades do |grade|
+  json.studentId grade.course_user.user_id
+  json.assessmentId(-grade.external_assessment_id)
+  json.grade grade.grade&.to_f
 end
 
 json.gamificationEnabled current_course.gamified?
