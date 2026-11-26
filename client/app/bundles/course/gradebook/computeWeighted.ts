@@ -431,9 +431,6 @@ export const computeWeightedRows = ({
   });
 };
 
-export const sumWeights = (tabs: TabData[]): number =>
-  tabs.reduce((acc, t) => acc + (t.gradebookWeight ?? 0), 0);
-
 // A custom-mode tab is "unbalanced" when its INCLUDED assessment weights no
 // longer sum to the tab weight — the exact state ConfigureWeightsPrompt blocks
 // at save (isUnbalanced). It becomes reachable when an assessment is deleted
@@ -459,54 +456,4 @@ export const customTabImbalanced = (
     0,
   );
   return sumCents !== Math.round((tab.gradebookWeight ?? 0) * 100);
-};
-
-const r2 = (n: number): number => Math.round(n * 100) / 100;
-
-// Ids of tabs that have at least one assessment — only these are eligible for a
-// default weight (an empty tab carries no grades, so weighting it is wasted).
-const nonEmptyTabIds = (
-  tabs: TabData[],
-  assessments: Pick<AssessmentData, 'tabId'>[],
-): number[] => {
-  const populated = new Set(assessments.map((a) => a.tabId));
-  return tabs.filter((t) => populated.has(t.id)).map((t) => t.id);
-};
-
-// True when no tab weight has been configured (every weight is 0/null) yet there
-// is at least one tab to weight — i.e. the table is showing the equal-split
-// default rather than an instructor's configuration. Drives the "default weights"
-// banner and dialog pre-fill so both read from one source of truth.
-export const usingDefaultWeights = (
-  tabs: TabData[],
-  assessments: Pick<AssessmentData, 'tabId'>[],
-): boolean =>
-  sumWeights(tabs) === 0 && nonEmptyTabIds(tabs, assessments).length > 0;
-
-// When no weights are configured, distribute 100 equally across non-empty tabs so
-// the weighted view is meaningful out of the box; the last such tab absorbs the
-// rounding remainder so the result sums to exactly 100. Returns the input array
-// unchanged (same reference) once any tab carries a weight, so a real configuration
-// is never overwritten.
-export const resolveTabWeights = (
-  tabs: TabData[],
-  assessments: Pick<AssessmentData, 'tabId'>[],
-): TabData[] => {
-  if (sumWeights(tabs) !== 0) return tabs;
-  const ids = nonEmptyTabIds(tabs, assessments);
-  const n = ids.length;
-  if (n === 0) return tabs;
-  const base = r2(100 / n);
-  const weightById = new Map<number, number>(
-    ids.map((id, i) => [id, i === n - 1 ? r2(100 - base * (n - 1)) : base]),
-  );
-  return tabs.map((tab) =>
-    weightById.has(tab.id)
-      ? {
-          ...tab,
-          gradebookWeight: weightById.get(tab.id),
-          weightMode: tab.weightMode ?? 'equal',
-        }
-      : tab,
-  );
 };

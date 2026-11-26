@@ -71,6 +71,7 @@ const preloadedState = {
       { id: 7, title: 'Native quiz', tabId: 3, maxGrade: 10 },
     ],
     capTotal: false,
+    usingDefaultWeights: false,
   },
 };
 

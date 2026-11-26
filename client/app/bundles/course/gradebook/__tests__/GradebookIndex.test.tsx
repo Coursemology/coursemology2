@@ -46,6 +46,7 @@ const emptyState = {
     canManageWeights: false,
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
     levelContribution: {
       enabled: false,
       formula: '',
@@ -68,6 +69,7 @@ const noStudentsState = {
     canManageWeights: false,
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
     levelContribution: {
       enabled: false,
       formula: '',
@@ -102,6 +104,7 @@ const populatedState = {
     canManageWeights: false,
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
     levelContribution: {
       enabled: false,
       formula: '',

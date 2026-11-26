@@ -36,6 +36,19 @@ class Course::GradebookController < Course::ComponentController
     load_grades(assessment_ids)
     @student_level_contributions = compute_student_level_contributions
     load_externals
+    load_tab_weights if @weighted_view_enabled
+  end
+
+  # Each tab's weight, keyed by tab id (an external assessment's synthetic id for its tab), in the
+  # order index renders the tabs. While no tab has a weight, every tab gets an equal share of 100,
+  # so the weighted view is usable before anyone configures it. These defaults aren't saved.
+  def load_tab_weights
+    saved = @tabs.to_h { |tab| [tab.id, @tab_contributions[tab.id]&.weight || 0] }.
+            merge(@external_assessments.to_h do |external|
+              [external.synthetic_tab_id, @external_contributions[external.id]&.weight || 0]
+            end)
+    @using_default_weights = saved.present? && saved.values.all?(&:zero?)
+    @tab_weights = @using_default_weights ? saved.keys.zip(Course::Gradebook.equal_weights(saved.size)).to_h : saved
   end
 
   # Persists tab weights, external-assessment weights (negative tab ids), and the optional

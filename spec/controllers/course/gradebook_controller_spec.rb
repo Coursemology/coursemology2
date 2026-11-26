@@ -886,6 +886,74 @@ RSpec.describe Course::GradebookController, type: :controller do
       end
     end
 
+    describe 'GET index — default weights' do
+      render_views
+
+      let(:manager) { create(:course_manager, course: course) }
+      let(:category) { create(:course_assessment_category, course: course) }
+      let(:tab1) { create(:course_assessment_tab, category: category) }
+      let(:tab2) { create(:course_assessment_tab, category: category) }
+      let!(:assessment1) do
+        create(:course_assessment_assessment, :published_with_mcq_question, course: course, tab: tab1)
+      end
+      let!(:assessment2) do
+        create(:course_assessment_assessment, :published_with_mcq_question, course: course, tab: tab2)
+      end
+      let!(:external) { create(:course_external_assessment, course: course, title: 'Final', maximum_grade: 100) }
+
+      def tab_json(body, id)
+        body['tabs'].find { |t| t['id'] == id }
+      end
+
+      context 'when the weighted view is enabled' do
+        before do
+          ctx = Struct.new(:current_course, :key).new(course, Course::GradebookComponent.key)
+          Course::Settings::GradebookComponent.new(ctx).weighted_view_enabled = true
+          course.save!
+          controller_sign_in(controller, manager.user)
+        end
+
+        it 'splits 100 equally across every tab while no weight is saved, the last tab taking the remainder' do
+          get :index, params: { course_id: course.id }, format: :json
+          body = response.parsed_body
+          expect(body['usingDefaultWeights']).to eq(true)
+          expect(tab_json(body, tab1.id)['gradebookWeight']).to eq(33.33)
+          expect(tab_json(body, tab2.id)['gradebookWeight']).to eq(33.33)
+          # External tabs are rendered after the assessment tabs, so the external takes the remainder.
+          expect(tab_json(body, external.synthetic_tab_id)['gradebookWeight']).to eq(33.34)
+        end
+
+        it 'keeps a saved weight mode on a tab that receives a default weight' do
+          create(:course_gradebook_tab_contribution, tab: tab1, course: course, weight: 0, weight_mode: :custom)
+          get :index, params: { course_id: course.id }, format: :json
+          body = response.parsed_body
+          expect(body['usingDefaultWeights']).to eq(true)
+          expect(tab_json(body, tab1.id)).to include('gradebookWeight' => 33.33, 'weightMode' => 'custom')
+        end
+
+        it 'returns the saved weights once any tab has a weight' do
+          create(:course_gradebook_tab_contribution, tab: tab1, course: course, weight: 40)
+          get :index, params: { course_id: course.id }, format: :json
+          body = response.parsed_body
+          expect(body['usingDefaultWeights']).to eq(false)
+          expect(tab_json(body, tab1.id)['gradebookWeight']).to eq(40.0)
+          expect(tab_json(body, tab2.id)['gradebookWeight']).to eq(0.0)
+          expect(tab_json(body, external.synthetic_tab_id)['gradebookWeight']).to eq(0.0)
+        end
+      end
+
+      context 'when the weighted view is disabled' do
+        before { controller_sign_in(controller, manager.user) }
+
+        it 'reports no default weights and renders no weights' do
+          get :index, params: { course_id: course.id }, format: :json
+          body = response.parsed_body
+          expect(body['usingDefaultWeights']).to eq(false)
+          expect(tab_json(body, tab1.id)).not_to have_key('gradebookWeight')
+        end
+      end
+    end
+
     describe 'external assessment ordering' do
       render_views
       let(:manager) { create(:course_manager, course: course) }

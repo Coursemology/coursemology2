@@ -35,6 +35,7 @@ const weightedState = {
     canManageWeights: false,
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
     levelContribution: {
       enabled: false,
       formula: '',

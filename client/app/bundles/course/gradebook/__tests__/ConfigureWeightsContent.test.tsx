@@ -28,6 +28,7 @@ const baseProps = {
     clamp: true,
   },
   capTotal: false,
+  usingDefaultWeights: false,
   students: [],
   onSaved: jest.fn(),
   registerSave: jest.fn(),
@@ -45,6 +46,7 @@ const state = {
     canManageWeights: true,
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
     levelContribution: {
       enabled: false,
       formula: '',
@@ -83,6 +85,41 @@ test('renders weight configuration body and registers a save handler', () => {
   expect(registerSave).toHaveBeenCalled();
   // The total row from the body is present.
   expect(screen.getByText(/^Total: \d/i)).toBeInTheDocument();
+});
+
+test('flags the server default weights and saves them as given', async () => {
+  const registerSave = jest.fn();
+  render(
+    <ConfigureWeightsContent
+      {...baseProps}
+      assessments={[
+        { id: 100, title: 'Q1', tabId: 10, maxGrade: 10 },
+        { id: 101, title: 'Q2', tabId: 11, maxGrade: 10 },
+      ]}
+      categories={[{ id: 1, title: 'Cat' }]}
+      registerSave={registerSave}
+      tabs={[
+        { id: 10, title: 'T1', categoryId: 1, gradebookWeight: 33.33 },
+        { id: 11, title: 'T2', categoryId: 1, gradebookWeight: 66.67 },
+      ]}
+      usingDefaultWeights
+    />,
+    { state },
+  );
+
+  expect(screen.getByText(/suggested defaults/i)).toBeInTheDocument();
+  await triggerSave(registerSave);
+  expect(mockedUpdate.mock.calls[0][0].map((w) => [w.tabId, w.weight])).toEqual(
+    [
+      [10, 33.33],
+      [11, 66.67],
+    ],
+  );
+});
+
+test('does not flag saved weights as defaults', () => {
+  render(<ConfigureWeightsContent {...baseProps} />, { state });
+  expect(screen.queryByText(/suggested defaults/i)).not.toBeInTheDocument();
 });
 
 test('omits levelContribution from the save when it was never enabled', async () => {

@@ -26,6 +26,7 @@ const baseState = {
     clamp: true,
   },
   capTotal: false,
+  usingDefaultWeights: false,
 };
 
 describe('SAVE_GRADEBOOK reducer', () => {
@@ -49,6 +50,7 @@ describe('SAVE_GRADEBOOK reducer', () => {
         clamp: true,
       },
       capTotal: false,
+      usingDefaultWeights: false,
     });
   });
 
@@ -73,6 +75,7 @@ describe('SAVE_GRADEBOOK reducer', () => {
           clamp: true,
         },
         capTotal: true,
+        usingDefaultWeights: true,
       }),
     );
     expect(next.categories).toHaveLength(1);
@@ -83,9 +86,10 @@ describe('SAVE_GRADEBOOK reducer', () => {
     expect(next.weightedViewEnabled).toBe(true);
     expect(next.canManageWeights).toBe(true);
     expect(next.capTotal).toBe(true);
+    expect(next.usingDefaultWeights).toBe(true);
   });
 
-  it('defaults capTotal to false when the payload omits it', () => {
+  it('defaults capTotal and usingDefaultWeights to false when the payload omits them', () => {
     const next = reducer(
       undefined,
       actions.saveGradebook({
@@ -108,6 +112,7 @@ describe('SAVE_GRADEBOOK reducer', () => {
       }),
     );
     expect(next.capTotal).toBe(false);
+    expect(next.usingDefaultWeights).toBe(false);
   });
 });
 
@@ -158,6 +163,7 @@ describe('external assessment reducers', () => {
     },
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
   };
 
   it('applyCreatedExternal adds category, tab and assessment', () => {
