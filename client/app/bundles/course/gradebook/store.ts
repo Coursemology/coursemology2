@@ -37,6 +37,7 @@ interface GradebookState {
   levelContribution: LevelContributionData;
   courseMaxLevel: number;
   capTotal: boolean;
+  usingDefaultWeights: boolean;
 }
 
 interface SaveGradebookAction {
@@ -83,6 +84,7 @@ const initialState: GradebookState = {
   },
   courseMaxLevel: 0,
   capTotal: false,
+  usingDefaultWeights: false,
 };
 
 const reducer = produce(
@@ -110,6 +112,7 @@ const reducer = produce(
           action.payload.levelContribution ?? initialState.levelContribution;
         draft.courseMaxLevel = action.payload.courseMaxLevel ?? 0;
         draft.capTotal = action.payload.capTotal ?? false;
+        draft.usingDefaultWeights = action.payload.usingDefaultWeights ?? false;
         break;
       }
       case APPLY_CREATED_EXTERNAL: {

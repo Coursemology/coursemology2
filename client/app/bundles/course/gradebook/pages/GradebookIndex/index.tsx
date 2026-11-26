@@ -31,6 +31,7 @@ import {
   getStudents,
   getSubmissions,
   getTabs,
+  getUsingDefaultWeights,
   getWeightedViewEnabled,
 } from '../../selectors';
 
@@ -85,6 +86,7 @@ const GradebookIndex: FC = () => {
   const courseMaxLevel = useAppSelector(getCourseMaxLevel);
   const levelContribution = useAppSelector(getLevelContribution);
   const capTotal = useAppSelector(getCapTotal);
+  const usingDefaultWeights = useAppSelector(getUsingDefaultWeights);
 
   const rangeSummary = useMemo(
     () => outOfRangeSummary(assessments, submissions),
@@ -113,6 +115,7 @@ const GradebookIndex: FC = () => {
           size={size}
           students={students}
           tabs={tabs}
+          usingDefaultWeights={usingDefaultWeights}
           weightedViewEnabled={weightedViewEnabled}
         />
       </>
@@ -155,6 +158,7 @@ const GradebookIndex: FC = () => {
         submissions={submissions}
         tabs={tabs}
         toolbarAction={renderToolbarActions('small')}
+        usingDefaultWeights={usingDefaultWeights}
       />
     );
   } else {

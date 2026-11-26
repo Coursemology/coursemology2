@@ -68,8 +68,6 @@ import {
   effectiveGrade,
   LEVEL_TAB_ID,
   levelOffenders,
-  resolveTabWeights,
-  usingDefaultWeights,
 } from '../computeWeighted';
 import { parseFormula } from '../levelFormula';
 import { externalClamp } from '../outOfRange';
@@ -296,6 +294,8 @@ interface Props {
   courseMaxLevel: number;
   levelContribution: LevelContributionData;
   capTotal: boolean;
+  /** True when `tabs` carry the server's equal-split defaults because no weight is saved. */
+  usingDefaultWeights: boolean;
   /** Optional action rendered in the toolbar, left of the column picker. */
   toolbarAction?: JSX.Element;
 }
@@ -348,20 +348,13 @@ const WeightedGradebookTable = ({
   courseMaxLevel,
   levelContribution,
   capTotal,
+  usingDefaultWeights,
   toolbarAction,
 }: Props): JSX.Element => {
   const { t } = useTranslation();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('points');
 
-  const resolvedTabs = useMemo(
-    () => resolveTabWeights(tabs, assessments),
-    [tabs, assessments],
-  );
-  const showingDefaults = useMemo(
-    () => usingDefaultWeights(tabs, assessments),
-    [tabs, assessments],
-  );
   const assessmentsById = useMemo(
     () => new Map(assessments.map((a) => [a.id, a])),
     [assessments],
@@ -492,7 +485,7 @@ const WeightedGradebookTable = ({
     if (flags.above) return translations.externalOverRangeAboveOnly;
     return translations.externalOverRangeBelowOnly;
   };
-  const tabTotalWeight = resolvedTabs.reduce(
+  const tabTotalWeight = tabs.reduce(
     (acc, tab) =>
       acc + (allExcludedTabIds.has(tab.id) ? 0 : tab.gradebookWeight ?? 0),
     0,
@@ -549,7 +542,7 @@ const WeightedGradebookTable = ({
     if (expandedId === null) return null;
     const breakdown = computeStudentBreakdown({
       studentId: expandedId,
-      tabs: resolvedTabs,
+      tabs,
       assessments,
       submissions,
       level: studentLevelById.get(expandedId) ?? 0,
@@ -567,7 +560,7 @@ const WeightedGradebookTable = ({
     ];
   }, [
     expandedId,
-    resolvedTabs,
+    tabs,
     assessments,
     submissions,
     studentLevelById,
@@ -632,11 +625,11 @@ const WeightedGradebookTable = ({
 
   const categoryTabCounts = useMemo(() => {
     const counts = new Map<number, number>();
-    resolvedTabs.forEach((tab) => {
+    tabs.forEach((tab) => {
       counts.set(tab.categoryId, (counts.get(tab.categoryId) ?? 0) + 1);
     });
     return counts;
-  }, [resolvedTabs]);
+  }, [tabs]);
 
   const visibleCategories = useMemo(
     () => categories.filter((cat) => categoryTabCounts.has(cat.id)),
@@ -645,12 +638,11 @@ const WeightedGradebookTable = ({
 
   const tabIsCategoryEnd = useMemo(
     () =>
-      resolvedTabs.map(
+      tabs.map(
         (tab, i) =>
-          i === resolvedTabs.length - 1 ||
-          tab.categoryId !== resolvedTabs[i + 1].categoryId,
+          i === tabs.length - 1 || tab.categoryId !== tabs[i + 1].categoryId,
       ),
-    [resolvedTabs],
+    [tabs],
   );
   const groupEndIf = (cond: boolean): { 'data-group-end'?: true } =>
     cond ? { 'data-group-end': true } : {};
@@ -676,7 +668,7 @@ const WeightedGradebookTable = ({
     observer.observe(row2);
     observer.observe(row3);
     return () => observer.disconnect();
-  }, [visibleCategories, resolvedTabs]);
+  }, [visibleCategories, tabs]);
 
   // On expand, glide the focused row to just beneath the header so its
   // breakdown is guaranteed in view (even when the clicked row was near the
@@ -700,7 +692,7 @@ const WeightedGradebookTable = ({
   const rows = useMemo<WeightedRow[]>(() => {
     const base = computeWeightedRows({
       students,
-      tabs: resolvedTabs,
+      tabs,
       assessments,
       submissions,
       showLevelContribution,
@@ -711,7 +703,7 @@ const WeightedGradebookTable = ({
     );
   }, [
     students,
-    resolvedTabs,
+    tabs,
     assessments,
     submissions,
     showLevelContribution,
@@ -719,7 +711,7 @@ const WeightedGradebookTable = ({
   ]);
 
   const columnPrecisions = useMemo(() => {
-    const tabPrecs = resolvedTabs.map((tab, idx) =>
+    const tabPrecs = tabs.map((tab, idx) =>
       columnPrecision(
         rows.map((r) =>
           tabDisplayValue(r.subtotals[idx], tab.gradebookWeight ?? 0),
@@ -733,7 +725,7 @@ const WeightedGradebookTable = ({
         rows.map((r) => levelDisplayValue(r.levelContribution ?? null)),
       ),
     };
-  }, [rows, resolvedTabs, displayMode, totalWeight, levelContribution.weight]);
+  }, [rows, tabs, displayMode, totalWeight, levelContribution.weight]);
 
   // Renders a student's weighted-total cell. When the cap is on and the raw total
   // exceeds 100, the displayed 100 is indistinguishable from a genuine 100 — so
@@ -829,7 +821,7 @@ const WeightedGradebookTable = ({
       });
     }
 
-    resolvedTabs.forEach((tab, idx) => {
+    tabs.forEach((tab, idx) => {
       const weight = tab.gradebookWeight ?? 0;
       const prec = columnPrecisions.tabs[idx];
       cols.push({
@@ -854,7 +846,7 @@ const WeightedGradebookTable = ({
 
     return cols;
   }, [
-    resolvedTabs,
+    tabs,
     t,
     hasExternalIds,
     columnPrecisions,
@@ -1000,7 +992,7 @@ const WeightedGradebookTable = ({
 
   return (
     <div data-testid="gradebook-weighted-table">
-      {!allWeightsZero && !showingDefaults && <ProjectedTotalHint />}
+      {!allWeightsZero && !usingDefaultWeights && <ProjectedTotalHint />}
       <div className="px-5">
         <Paper elevation={0} sx={{ width: 'fit-content', maxWidth: '100%' }}>
           <div className="flex flex-wrap items-center gap-3 px-2 py-3">
@@ -1065,14 +1057,14 @@ const WeightedGradebookTable = ({
             </div>
           </div>
 
-          {showingDefaults && (
+          {usingDefaultWeights && (
             <Alert severity="info" sx={{ mx: 2, mb: 1 }}>
               {canManageWeights
                 ? t(translations.defaultWeights)
                 : t(translations.defaultWeightsNoAccess)}
             </Alert>
           )}
-          {allWeightsZero && !showingDefaults && (
+          {allWeightsZero && !usingDefaultWeights && (
             <Alert severity="info" sx={{ mx: 2, mb: 1 }}>
               {canManageWeights
                 ? t(translations.noWeightsConfigured)
@@ -1127,7 +1119,7 @@ const WeightedGradebookTable = ({
                 {showLevelContributionCol && (
                   <col style={{ width: LEVEL_CONTRIBUTIONS_WIDTH }} />
                 )}
-                {resolvedTabs.map((tab) => (
+                {tabs.map((tab) => (
                   <col key={tab.id} style={{ width: TAB_WIDTH }} />
                 ))}
                 <col style={{ width: TOTAL_WIDTH }} />
@@ -1271,7 +1263,7 @@ const WeightedGradebookTable = ({
                     },
                   }}
                 >
-                  {resolvedTabs.map((tab, i) => (
+                  {tabs.map((tab, i) => (
                     <TableCell
                       key={tab.id}
                       align="center"
@@ -1315,7 +1307,7 @@ const WeightedGradebookTable = ({
                       )}
                     </TableCell>
                   )}
-                  {resolvedTabs.map((tab, i) => {
+                  {tabs.map((tab, i) => {
                     const externalAid = externalAssessmentByTab.get(tab.id);
                     const clampFlags =
                       externalAid != null
@@ -1518,13 +1510,13 @@ const WeightedGradebookTable = ({
                             );
                           })()}
                         {row.original.subtotals.map((subtotal, i) => {
-                          const weight = resolvedTabs[i].gradebookWeight ?? 0;
+                          const weight = tabs[i].gradebookWeight ?? 0;
                           const valueText = fmtDisplay(
                             tabDisplayValue(subtotal, weight),
                             columnPrecisions.tabs[i],
                           );
                           const externalAid = externalAssessmentByTab.get(
-                            resolvedTabs[i].id,
+                            tabs[i].id,
                           );
                           const clampInfo =
                             externalAid != null
@@ -1534,7 +1526,7 @@ const WeightedGradebookTable = ({
                               : undefined;
                           return (
                             <TableCell
-                              key={resolvedTabs[i].id}
+                              key={tabs[i].id}
                               align="right"
                               {...groupEndIf(tabIsCategoryEnd[i])}
                             >
@@ -1773,7 +1765,7 @@ const WeightedGradebookTable = ({
                                       : ''}
                                   </TableCell>
                                 )}
-                                {resolvedTabs.map((tab, i) => {
+                                {tabs.map((tab, i) => {
                                   const tabCellValue = isExcluded
                                     ? '—'
                                     : fmtDisplay(

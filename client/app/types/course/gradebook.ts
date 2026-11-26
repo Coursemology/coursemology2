@@ -63,6 +63,9 @@ export interface GradebookData {
   // Gradebook-wide policy: cap each student's weighted total at 100%.
   // Optional on the wire; the store defaults it to false when absent.
   capTotal?: boolean;
+  // True when the tabs carry the server's equal-split default weights because
+  // no weight is saved. Optional on the wire; the store defaults it to false.
+  usingDefaultWeights?: boolean;
 }
 
 export interface UpdateWeightsPayload {

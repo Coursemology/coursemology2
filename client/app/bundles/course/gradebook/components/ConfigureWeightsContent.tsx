@@ -31,11 +31,7 @@ import toast from 'lib/hooks/toast';
 import useTranslation from 'lib/hooks/useTranslation';
 
 import type { LevelOffender } from '../computeWeighted';
-import {
-  levelOffenders,
-  resolveTabWeights,
-  usingDefaultWeights,
-} from '../computeWeighted';
+import { levelOffenders } from '../computeWeighted';
 import {
   ParsedFormula,
   parseFormula,
@@ -287,6 +283,8 @@ export interface ConfigureWeightsContentProps {
   courseMaxLevel: number;
   levelContribution: LevelContributionData;
   capTotal: boolean;
+  // True when `tabs` carry the server's equal-split defaults because no weight is saved.
+  usingDefaultWeights: boolean;
   students: StudentData[];
   // Called after a successful save-and-close.
   onSaved: () => void;
@@ -302,18 +300,13 @@ const ConfigureWeightsContent: FC<ConfigureWeightsContentProps> = ({
   courseMaxLevel,
   levelContribution,
   capTotal,
+  usingDefaultWeights,
   students,
   onSaved,
   registerSave,
 }) => {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-
-  // Pre-fill from the same equal-split default the table shows when no weights
-  // are configured, so opening the dialog confirms what is already on screen
-  // rather than presenting a blank 0%.
-  const resolvedTabs = resolveTabWeights(tabs, assessments);
-  const showingDefaults = usingDefaultWeights(tabs, assessments);
 
   const validate = (value: number): string | null => {
     if (Number.isNaN(value)) return t(translations.valueTooLow);
@@ -322,25 +315,21 @@ const ConfigureWeightsContent: FC<ConfigureWeightsContentProps> = ({
     return null;
   };
 
+  // While no weight is saved, `tabs` carry the server's default split, so the
+  // dialog opens on the weights the table already shows rather than a blank 0%.
   const seedWeights = (): Record<number, number> =>
-    Object.fromEntries(
-      resolvedTabs.map((tb) => [tb.id, tb.gradebookWeight ?? 0]),
-    );
+    Object.fromEntries(tabs.map((tb) => [tb.id, tb.gradebookWeight ?? 0]));
   const seedModes = (): Record<number, WeightMode> =>
-    Object.fromEntries(
-      resolvedTabs.map((tb) => [tb.id, tb.weightMode ?? 'equal']),
-    );
+    Object.fromEntries(tabs.map((tb) => [tb.id, tb.weightMode ?? 'equal']));
   const seedAssessmentWeights = (): Record<number, number> =>
     Object.fromEntries(assessments.map((a) => [a.id, a.gradebookWeight ?? 0]));
   const seedExclusions = (): Record<number, boolean> =>
     Object.fromEntries(assessments.map((a) => [a.id, !!a.gradebookExcluded]));
 
   const seedKeepHighest = (): Record<number, number> =>
-    Object.fromEntries(resolvedTabs.map((tb) => [tb.id, tb.keepHighest ?? 0]));
+    Object.fromEntries(tabs.map((tb) => [tb.id, tb.keepHighest ?? 0]));
   const seedKeepOn = (): Record<number, boolean> =>
-    Object.fromEntries(
-      resolvedTabs.map((tb) => [tb.id, (tb.keepHighest ?? 0) > 0]),
-    );
+    Object.fromEntries(tabs.map((tb) => [tb.id, (tb.keepHighest ?? 0) > 0]));
 
   const [weights, setWeights] = useState<Record<number, number>>(seedWeights);
   const [modes, setModes] = useState<Record<number, WeightMode>>(seedModes);
@@ -572,7 +561,7 @@ const ConfigureWeightsContent: FC<ConfigureWeightsContentProps> = ({
 
   return (
     <>
-      {showingDefaults && (
+      {usingDefaultWeights && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {t(translations.defaultsHint)}
         </Alert>

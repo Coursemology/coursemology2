@@ -1,4 +1,4 @@
-import type { Operation } from 'store';
+import type { AppDispatch, AppState, Operation } from 'store';
 import type {
   ImportCommitSummary,
   ImportPreviewRequest,
@@ -12,6 +12,19 @@ import CourseAPI from 'api/course';
 import { actions } from './store';
 
 const fetchGradebook = (): Operation => async (dispatch) => {
+  const response = await CourseAPI.gradebook.index();
+  dispatch(actions.saveGradebook(response.data));
+};
+
+// While no weight is saved, the server splits 100 across the tabs that exist, in
+// their order. Re-read the gradebook after adding, removing or reordering an
+// external assessment, so the weighted view shows the server's new split. A
+// failure here propagates: a stale split would also skew exported totals.
+const refreshWeights = async (
+  dispatch: AppDispatch,
+  getState: () => AppState,
+): Promise<void> => {
+  if (!getState().gradebook.weightedViewEnabled) return;
   const response = await CourseAPI.gradebook.index();
   dispatch(actions.saveGradebook(response.data));
 };
@@ -40,7 +53,7 @@ export const createExternalAssessment =
     capAtMaximum: boolean,
     weight?: number,
   ): Operation =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
     const response = await CourseAPI.gradebook.createExternal({
       title,
       maximumGrade,
@@ -49,6 +62,7 @@ export const createExternalAssessment =
       ...(weight === undefined ? {} : { weight }),
     });
     dispatch(actions.applyCreatedExternal(response.data));
+    await refreshWeights(dispatch, getState);
   };
 
 export const editExternalAssessment =
@@ -62,19 +76,21 @@ export const editExternalAssessment =
       weight?: number;
     },
   ): Operation =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
     const response = await CourseAPI.gradebook.updateExternal(
       -assessmentId,
       patch,
     );
     dispatch(actions.updateExternalAssessment(response.data));
+    if (patch.weight !== undefined) await refreshWeights(dispatch, getState);
   };
 
 export const deleteExternalAssessment =
   (assessmentId: number): Operation =>
-  async (dispatch) => {
+  async (dispatch, getState) => {
     await CourseAPI.gradebook.deleteExternal(-assessmentId);
     dispatch(actions.deleteExternalAssessment(assessmentId));
+    await refreshWeights(dispatch, getState);
   };
 
 // Optimistic: apply the new external order immediately, persist via one PUT.
@@ -96,6 +112,7 @@ export const reorderExternalAssessments =
       dispatch(actions.reorderExternalAssessments(prevOrder));
       throw error;
     }
+    await refreshWeights(dispatch, getState);
   };
 
 // Optimistic: apply the new grade immediately, then reconcile with the server.

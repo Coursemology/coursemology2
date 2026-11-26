@@ -99,6 +99,7 @@ interface RenderWeightedOptions {
   courseMaxLevel?: number;
   levelContribution?: typeof defaultLevelContribution;
   capTotal?: boolean;
+  usingDefaultWeights?: boolean;
   toolbarAction?: JSX.Element;
 }
 
@@ -127,6 +128,7 @@ const renderWeighted = (
       submissions={submissions}
       tabs={tabs}
       toolbarAction={opts.toolbarAction}
+      usingDefaultWeights={opts.usingDefaultWeights ?? false}
     />,
     { state: userState },
   );
@@ -458,53 +460,73 @@ describe('WeightedGradebookTable', () => {
     expect(screen.getAllByText('40').length).toBeGreaterThanOrEqual(1);
   });
 
-  // 10. No weights configured but tabs have assessments → equal-split default
-  // banner (with Configure CTA for managers), not the bare empty state.
-  it('shows the default-weights banner when no weights are configured', () => {
+  // 10. No weights saved: the server sends its equal-split defaults with
+  // usingDefaultWeights → default banner (with Configure CTA for managers), not
+  // the bare empty state.
+  it('shows the default-weights banner when the server reports default weights', () => {
     renderWeighted({
-      tabs: [makeTab(10, 'Tab 1', 1, 0), makeTab(11, 'Tab 2', 1, 0)],
+      tabs: [makeTab(10, 'Tab 1', 1, 50), makeTab(11, 'Tab 2', 1, 50)],
       assessments: [
         makeAssessment(100, 'Quiz 1', 10, 150),
         makeAssessment(101, 'Quiz 2', 11, 100),
       ],
+      usingDefaultWeights: true,
     });
     expect(screen.getByText(/showing default weights/i)).toBeInTheDocument();
     expect(screen.getByText(/set your own/i)).toBeInTheDocument();
   });
 
-  // 10e. Showing default weights suppresses the projected-total policy hint
-  it('does not show the projected-total policy banner when default weights are in effect', () => {
+  // 10c. The same weights, saved by an instructor, are not defaults.
+  it('does not show the default-weights banner for saved weights', () => {
     renderWeighted({
-      tabs: [makeTab(10, 'Tab 1', 1, 0), makeTab(11, 'Tab 2', 1, 0)],
+      tabs: [makeTab(10, 'Tab 1', 1, 50), makeTab(11, 'Tab 2', 1, 50)],
       assessments: [
         makeAssessment(100, 'Quiz 1', 10, 150),
         makeAssessment(101, 'Quiz 2', 11, 100),
       ],
     });
     expect(
+      screen.queryByText(/showing default weights/i),
+    ).not.toBeInTheDocument();
+  });
+
+  // 10e. Showing default weights suppresses the projected-total policy hint
+  it('does not show the projected-total policy banner when default weights are in effect', () => {
+    renderWeighted({
+      tabs: [makeTab(10, 'Tab 1', 1, 50), makeTab(11, 'Tab 2', 1, 50)],
+      assessments: [
+        makeAssessment(100, 'Quiz 1', 10, 150),
+        makeAssessment(101, 'Quiz 2', 11, 100),
+      ],
+      usingDefaultWeights: true,
+    });
+    expect(
       screen.queryByText(/projected totals count ungraded assessments as 0/i),
     ).not.toBeInTheDocument();
   });
 
-  // 10a. Default split feeds the totals: two tabs → 50/100 each, summing to 100.
-  it('applies an equal split (sums to 100) when no weights are configured', () => {
+  // 10a. The server's default split feeds the totals as sent: two tabs at 50
+  // each, summing to 100.
+  it('totals the default weights the server sends', () => {
     renderWeighted({
-      tabs: [makeTab(10, 'Tab 1', 1, 0), makeTab(11, 'Tab 2', 1, 0)],
+      tabs: [makeTab(10, 'Tab 1', 1, 50), makeTab(11, 'Tab 2', 1, 50)],
       assessments: [
         makeAssessment(100, 'Quiz 1', 10, 100),
         makeAssessment(101, 'Quiz 2', 11, 100),
       ],
+      usingDefaultWeights: true,
     });
     // Total subheader reads "/100" (points), with no "does not sum" warning.
     expect(screen.getByText('/100')).toBeInTheDocument();
     expect(screen.queryByText(/does not sum to 100/i)).not.toBeInTheDocument();
   });
 
-  // 10b. No weights configured + canManageWeights=false → no-access default copy
+  // 10b. Default weights + canManageWeights=false → no-access default copy
   it('shows the no-access default-weights banner when canManageWeights is false', () => {
     renderWeighted({
-      tabs: [makeTab(10, 'Tab 1', 1, 0)],
+      tabs: [makeTab(10, 'Tab 1', 1, 100)],
       canManageWeights: false,
+      usingDefaultWeights: true,
     });
     expect(
       screen.getByText(/until weights are configured/i),
@@ -2180,6 +2202,7 @@ describe('level contribution columns', () => {
       submissions: [],
       tabs: [makeTab(10, 'Tab 1', 1, 100)],
       capTotal: false,
+      usingDefaultWeights: false,
     };
     const { rerender } = render(
       <WeightedGradebookTable
@@ -2215,6 +2238,7 @@ describe('level contribution columns', () => {
       submissions: [],
       tabs: [makeTab(10, 'Tab 1', 1, 100)],
       capTotal: false,
+      usingDefaultWeights: false,
     };
     const { rerender } = render(
       <WeightedGradebookTable

@@ -61,6 +61,7 @@ const preloadedState = {
       clamp: true,
     },
     capTotal: false,
+    usingDefaultWeights: false,
   },
 };
 

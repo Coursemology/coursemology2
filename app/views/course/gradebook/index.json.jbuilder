@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 json.weightedViewEnabled @weighted_view_enabled
+json.usingDefaultWeights(@using_default_weights || false)
 json.canManageWeights can?(:manage_gradebook_weights, current_course)
 json.capTotal @settings.cap_weighted_total
 
@@ -23,7 +24,7 @@ json.tabs do
     json.categoryId tab.category_id
     if @weighted_view_enabled
       contribution = @tab_contributions[tab.id]
-      json.gradebookWeight (contribution&.weight || 0).to_f
+      json.gradebookWeight @tab_weights[tab.id].to_f
       json.weightMode(contribution&.weight_mode || 'equal')
       json.keepHighest(contribution&.keep_highest || 0)
     end
@@ -34,8 +35,7 @@ json.tabs do
       json.title external.title
       json.categoryId Course::ExternalAssessment::SYNTHETIC_CATEGORY_ID
       if @weighted_view_enabled
-        contribution = @external_contributions[external.id]
-        json.gradebookWeight (contribution&.weight || 0).to_f
+        json.gradebookWeight @tab_weights[external.synthetic_tab_id].to_f
         json.weightMode 'equal'
       end
     end

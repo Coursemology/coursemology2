@@ -26,6 +26,7 @@ const props = {
     clamp: true,
   },
   capTotal: false,
+  usingDefaultWeights: false,
   students: [],
 };
 
@@ -41,6 +42,7 @@ const state = {
     canManageWeights: true,
     courseMaxLevel: 0,
     capTotal: false,
+    usingDefaultWeights: false,
     levelContribution: {
       enabled: false,
       formula: '',

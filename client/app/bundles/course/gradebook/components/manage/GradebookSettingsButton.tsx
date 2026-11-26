@@ -32,6 +32,7 @@ interface Props {
   courseMaxLevel: number;
   levelContribution: LevelContributionData;
   capTotal: boolean;
+  usingDefaultWeights: boolean;
   students: StudentData[];
 }
 

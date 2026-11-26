@@ -213,7 +213,7 @@ describe('createExternalAssessment', () => {
     getState: () => never;
   } => ({
     dispatch: ((a: unknown) => a) as unknown as AppDispatch,
-    getState: (() => ({})) as unknown as () => never,
+    getState: (() => ({ gradebook: {} })) as unknown as () => never,
   });
 
   it('omits weight from the payload when undefined', async () => {
@@ -266,7 +266,7 @@ describe('id-negating thunks', () => {
 
   const noopHarness = (): { dispatch: AppDispatch; getState: () => never } => ({
     dispatch: ((a: unknown) => a) as unknown as AppDispatch,
-    getState: (() => ({})) as unknown as () => never,
+    getState: (() => ({ gradebook: {} })) as unknown as () => never,
   });
 
   it('editExternalAssessment negates the id and forwards the patch', async () => {
@@ -294,13 +294,136 @@ describe('id-negating thunks', () => {
       .spyOn(CourseAPI.gradebook, 'deleteExternal')
       .mockResolvedValue({ data: undefined } as never);
 
-    await deleteExternalAssessment(-3)(dispatch, (() => ({})) as never, {});
+    await deleteExternalAssessment(-3)(
+      dispatch,
+      (() => ({ gradebook: {} })) as never,
+      {},
+    );
 
     expect(spy).toHaveBeenCalledWith(3);
     expect(dispatched).toContainEqual({
       type: 'course/gradebook/DELETE_EXTERNAL_ASSESSMENT',
       payload: -3,
     });
+  });
+});
+
+// While no weight is saved, the server's default split depends on which external
+// assessments exist and their order, so changing either re-reads the gradebook.
+describe('refreshing the gradebook after external-assessment changes', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const SAVE = 'course/gradebook/SAVE_GRADEBOOK';
+
+  const refreshHarness = (
+    weightedViewEnabled: boolean,
+  ): {
+    dispatched: { type: string; payload: unknown }[];
+    dispatch: AppDispatch;
+    getState: () => never;
+  } => {
+    const dispatched: { type: string; payload: unknown }[] = [];
+    return {
+      dispatched,
+      dispatch: ((a: { type: string; payload: unknown }) => {
+        dispatched.push(a);
+        return a;
+      }) as unknown as AppDispatch,
+      getState: (() => ({
+        gradebook: { assessments: externals, weightedViewEnabled },
+      })) as unknown as () => never,
+    };
+  };
+
+  const mockIndex = (): jest.SpyInstance =>
+    jest
+      .spyOn(CourseAPI.gradebook, 'index')
+      .mockResolvedValue({ data: { refreshed: true } } as never);
+
+  it('re-reads the gradebook after creating an external assessment in the weighted view', async () => {
+    const { dispatched, dispatch, getState } = refreshHarness(true);
+    jest
+      .spyOn(CourseAPI.gradebook, 'createExternal')
+      .mockResolvedValue({ data: { created: true } } as never);
+    const index = mockIndex();
+
+    await createExternalAssessment('A', 10, true, true)(dispatch, getState, {});
+
+    expect(index).toHaveBeenCalledTimes(1);
+    expect(dispatched.map((a) => a.type)).toEqual([
+      'course/gradebook/APPLY_CREATED_EXTERNAL',
+      SAVE,
+    ]);
+    expect(dispatched[1].payload).toEqual({ refreshed: true });
+  });
+
+  it('re-reads the gradebook after deleting an external assessment in the weighted view', async () => {
+    const { dispatched, dispatch, getState } = refreshHarness(true);
+    jest
+      .spyOn(CourseAPI.gradebook, 'deleteExternal')
+      .mockResolvedValue({ data: undefined } as never);
+    const index = mockIndex();
+
+    await deleteExternalAssessment(-1)(dispatch, getState, {});
+
+    expect(index).toHaveBeenCalledTimes(1);
+    expect(dispatched.at(-1)).toEqual({
+      type: SAVE,
+      payload: { refreshed: true },
+    });
+  });
+
+  it('re-reads the gradebook after a successful reorder, but not after a failed one', async () => {
+    const ok = refreshHarness(true);
+    jest
+      .spyOn(CourseAPI.gradebook, 'reorderExternals')
+      .mockResolvedValueOnce({ data: undefined } as never)
+      .mockRejectedValueOnce(new Error('boom'));
+    const index = mockIndex();
+
+    await reorderExternalAssessments([-2, -1])(ok.dispatch, ok.getState, {});
+    expect(index).toHaveBeenCalledTimes(1);
+    expect(ok.dispatched.at(-1)?.type).toBe(SAVE);
+
+    const failed = refreshHarness(true);
+    await expect(
+      reorderExternalAssessments([-2, -1])(
+        failed.dispatch,
+        failed.getState,
+        {},
+      ),
+    ).rejects.toThrow('boom');
+    expect(index).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads the gradebook after an edit only when it sends a weight', async () => {
+    const { dispatch, getState } = refreshHarness(true);
+    jest
+      .spyOn(CourseAPI.gradebook, 'updateExternal')
+      .mockResolvedValue({ data: {} } as never);
+    const index = mockIndex();
+
+    await editExternalAssessment(-1, { title: 'B' })(dispatch, getState, {});
+    expect(index).not.toHaveBeenCalled();
+
+    await editExternalAssessment(-1, { weight: 20 })(dispatch, getState, {});
+    expect(index).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not re-read the gradebook outside the weighted view', async () => {
+    const { dispatch, getState } = refreshHarness(false);
+    jest
+      .spyOn(CourseAPI.gradebook, 'createExternal')
+      .mockResolvedValue({ data: {} } as never);
+    jest
+      .spyOn(CourseAPI.gradebook, 'deleteExternal')
+      .mockResolvedValue({ data: undefined } as never);
+    const index = mockIndex();
+
+    await createExternalAssessment('A', 10, true, true)(dispatch, getState, {});
+    await deleteExternalAssessment(-1)(dispatch, getState, {});
+
+    expect(index).not.toHaveBeenCalled();
   });
 });
 
