@@ -983,6 +983,71 @@ describe('useTanStackTableBuilder onDirectExport', () => {
 // columns, so the Set stayed stable. Fix: default to no sort; fall back to the
 // table's own initial sort; bail when no column was actually removed.
 
+describe('useTanStackTableBuilder saved sort', () => {
+  beforeEach(() => localStorage.clear());
+
+  interface ScoredRow {
+    id: number;
+    name: string;
+    score: number;
+  }
+
+  const scoredData: ScoredRow[] = [
+    { id: 1, name: 'Alice', score: 1 },
+    { id: 2, name: 'Bob', score: 9 },
+  ];
+
+  const scoredColumns: ColumnTemplate<ScoredRow>[] = [
+    {
+      id: 'name',
+      of: 'name',
+      title: 'Name',
+      cell: (r) => r.name,
+      sortable: true,
+    },
+    {
+      id: 'score',
+      of: 'score',
+      title: 'Score',
+      cell: (r) => r.score,
+      sortable: true,
+    },
+  ];
+
+  const onlyName = (columnId: string): boolean => columnId === 'name';
+
+  const renderSorted = (
+    restorable?: (columnId: string) => boolean,
+  ): string[] => {
+    localStorage.setItem(
+      '42:test_key_sort',
+      JSON.stringify([{ id: 'score', desc: true }]),
+    );
+    const { result } = renderHook(
+      () =>
+        useTanStackTableBuilder<ScoredRow>({
+          data: scoredData,
+          columns: scoredColumns,
+          getRowId: (r) => r.id.toString(),
+          sort: { initially: { by: 'name', order: 'asc' }, restorable },
+          columnPicker: { render: () => null, storageKey: 'test_key' },
+        }),
+      { wrapper: withStore(storeForUser(42)) },
+    );
+    return result.current.body.rows.map(
+      (r) => (r as { original: ScoredRow }).original.name,
+    );
+  };
+
+  it('restores a saved sort by default', () => {
+    expect(renderSorted()).toEqual(['Bob', 'Alice']);
+  });
+
+  it('opens on the initial sort when the saved sort is on a column that is not restorable', () => {
+    expect(renderSorted(onlyName)).toEqual(['Alice', 'Bob']);
+  });
+});
+
 describe('useTanStackTableBuilder sort reconciliation', () => {
   interface PlainRow {
     id: number;

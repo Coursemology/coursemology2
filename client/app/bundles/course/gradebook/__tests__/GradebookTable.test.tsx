@@ -63,6 +63,10 @@ const makeStudents = (n: number): StudentData[] =>
     levelContribution: null,
   }));
 
+// The listed students' grades have all loaded, as most tests below assume.
+const allLoaded = (list: StudentData[]): ReadonlySet<number> =>
+  new Set(list.map((student) => student.id));
+
 // Asserts the given texts appear in this top-to-bottom DOM order.
 const expectInOrder = (names: string[]): void => {
   for (let i = 0; i < names.length - 1; i += 1) {
@@ -107,7 +111,10 @@ const renderTable = ({
       categories={categories}
       courseId={1}
       courseTitle="Test Course"
+      failedStudentIds={new Set()}
       gamificationEnabled={gamificationEnabled}
+      loadedStudentIds={allLoaded(students)}
+      onRequestGrades={jest.fn()}
       students={students}
       submissions={submissions}
       tabs={tabs}
@@ -156,7 +163,10 @@ describe('GradebookTable', () => {
         categories={categories}
         courseId={1}
         courseTitle="Test Course"
+        failedStudentIds={new Set()}
         gamificationEnabled
+        loadedStudentIds={allLoaded(students)}
+        onRequestGrades={jest.fn()}
         students={students}
         submissions={submissions}
         tabs={tabs}
@@ -528,7 +538,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled
+          loadedStudentIds={allLoaded(studs)}
+          onRequestGrades={jest.fn()}
           students={studs}
           submissions={[]}
           tabs={tabs}
@@ -589,7 +602,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled
+          loadedStudentIds={allLoaded([students[1], students[0]])}
+          onRequestGrades={jest.fn()}
           students={[students[1], students[0]]}
           submissions={submissions}
           tabs={tabs}
@@ -648,7 +664,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled
+          loadedStudentIds={allLoaded([students[1], students[0]])}
+          onRequestGrades={jest.fn()}
           students={[students[1], students[0]]} // Bob first in raw order
           submissions={submissions}
           tabs={tabs}
@@ -707,7 +726,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled
+          loadedStudentIds={allLoaded([students[1], students[0]])}
+          onRequestGrades={jest.fn()}
           students={[students[1], students[0]]}
           submissions={submissions}
           tabs={tabs}
@@ -757,7 +779,10 @@ describe('GradebookTable', () => {
             categories={categories}
             courseId={1}
             courseTitle="Test Course"
+            failedStudentIds={new Set()}
             gamificationEnabled
+            loadedStudentIds={allLoaded(studs)}
+            onRequestGrades={jest.fn()}
             students={studs}
             submissions={subs}
             tabs={tabs}
@@ -825,6 +850,157 @@ describe('GradebookTable', () => {
     });
   });
 
+  // Internal grades load a page of students at a time; external grades arrive
+  // with the rest of the gradebook.
+  describe('grades that are still loading', () => {
+    const external: AssessmentData = {
+      id: -5,
+      title: 'Midterm',
+      tabId: 200,
+      maxGrade: 50,
+      external: true,
+    };
+    const tabsWithExternal = [
+      ...tabs,
+      { id: 200, title: 'Midterm', categoryId: 2 },
+    ];
+    const categoriesWithExternal = [
+      ...categories,
+      { id: 2, title: 'External Assessments' },
+    ];
+
+    const renderLoading = ({
+      studs = students,
+      subs = submissions,
+      loaded = new Set<number>(),
+      failed = new Set<number>(),
+      onRequestGrades = jest.fn(),
+    }: {
+      studs?: StudentData[];
+      subs?: SubmissionData[];
+      loaded?: ReadonlySet<number>;
+      failed?: ReadonlySet<number>;
+      onRequestGrades?: jest.Mock;
+    } = {}): void => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ name: true, 'asn-100': true, 'asn--5': true }),
+      );
+      render(
+        <GradebookTable
+          assessments={[...assessments, external]}
+          categories={categoriesWithExternal}
+          courseId={1}
+          courseTitle="Test Course"
+          failedStudentIds={failed}
+          gamificationEnabled={false}
+          loadedStudentIds={loaded}
+          onRequestGrades={onRequestGrades}
+          students={studs}
+          submissions={subs}
+          tabs={tabsWithExternal}
+          weightedViewEnabled={false}
+        />,
+        { state: userState },
+      );
+    };
+
+    const rowOf = (name: string): HTMLElement =>
+      screen.getByText(name).closest('tr')!;
+
+    it('shows a loading indicator, not "—", for internal grades not loaded yet', async () => {
+      renderLoading({ loaded: new Set([1]) });
+      await screen.findByText('Alice');
+      expect(within(rowOf('Alice')).getByText('8')).toBeInTheDocument();
+      expect(
+        within(rowOf('Alice')).queryByRole('progressbar'),
+      ).not.toBeInTheDocument();
+      // Bob's internal grade cell holds the indicator. ("—" still marks his
+      // missing external grade, which has loaded.)
+      const bobGradeCell = within(rowOf('Bob'))
+        .getByRole('progressbar')
+        .closest('td');
+      expect(bobGradeCell).not.toHaveTextContent('—');
+    });
+
+    it('shows a red error icon, with the failure message as its tooltip, when the request failed', async () => {
+      const user = userEvent.setup();
+      renderLoading({ loaded: new Set([1]), failed: new Set([2]) });
+      await screen.findByText('Bob');
+      const message =
+        "Failed to load some students' grades. Reload the page to try again.";
+      expect(
+        within(rowOf('Bob')).queryByRole('progressbar'),
+      ).not.toBeInTheDocument();
+      const icon = within(rowOf('Bob')).getByLabelText(message);
+      await user.hover(icon);
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(message);
+    });
+
+    it('shows external grades while internal ones load', async () => {
+      renderLoading({
+        subs: [{ studentId: 2, assessmentId: -5, grade: 30 }],
+      });
+      await screen.findByText('Bob');
+      expect(within(rowOf('Bob')).getByText('30')).toBeInTheDocument();
+      expect(within(rowOf('Bob')).getAllByRole('progressbar')).toHaveLength(1);
+    });
+
+    it('asks for the grades of the students on the current page only', async () => {
+      const onRequestGrades = jest.fn();
+      renderLoading({ studs: makeStudents(101), subs: [], onRequestGrades });
+      await screen.findByText('Student 1');
+      await waitFor(() => expect(onRequestGrades).toHaveBeenCalled());
+      const requested = onRequestGrades.mock.calls.at(-1)![0] as number[];
+      expect(requested).toHaveLength(100);
+      expect(new Set(requested).size).toBe(100);
+    });
+
+    it('asks for every student when sorting by an internal assessment column', async () => {
+      const user = userEvent.setup();
+      const onRequestGrades = jest.fn();
+      renderLoading({ studs: makeStudents(101), subs: [], onRequestGrades });
+      await screen.findByText('Student 1');
+      await user.click(screen.getByRole('button', { name: /quiz 1/i }));
+      await waitFor(() =>
+        expect(onRequestGrades.mock.calls.at(-1)![0]).toHaveLength(101),
+      );
+    });
+
+    it('does not restore a saved sort on an internal assessment column', async () => {
+      localStorage.setItem(
+        SORT_STORAGE_KEY,
+        JSON.stringify([{ id: 'asn-100', desc: true }]),
+      );
+      // Bob's 9 would put him first under the saved sort; name order puts Alice first.
+      renderLoading({
+        loaded: allLoaded(students),
+        subs: [
+          { submissionId: 1, studentId: 1, assessmentId: 100, grade: 3 },
+          { submissionId: 2, studentId: 2, assessmentId: 100, grade: 9 },
+        ],
+      });
+      await screen.findByText('Alice');
+      expectInOrder(['Alice', 'Bob']);
+    });
+
+    it('still restores a saved sort on an external assessment column', async () => {
+      localStorage.setItem(
+        SORT_STORAGE_KEY,
+        JSON.stringify([{ id: 'asn--5', desc: true }]),
+      );
+      renderLoading({
+        loaded: allLoaded(students),
+        subs: [
+          { studentId: 1, assessmentId: -5, grade: 10 },
+          { studentId: 2, assessmentId: -5, grade: 40 },
+        ],
+      });
+      await screen.findByText('Alice');
+      expectInOrder(['Bob', 'Alice']);
+    });
+  });
+
   describe('assessment grade cell rendering', () => {
     const renderGradeCells = (subs: SubmissionData[]): void => {
       localStorage.setItem(
@@ -837,7 +1013,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled={false}
+          loadedStudentIds={allLoaded(students)}
+          onRequestGrades={jest.fn()}
           students={students}
           submissions={subs}
           tabs={tabs}
@@ -919,7 +1098,10 @@ describe('GradebookTable', () => {
           categories={externalCategories}
           courseId={1}
           courseTitle="Course"
+          failedStudentIds={new Set()}
           gamificationEnabled={false}
+          loadedStudentIds={allLoaded(students)}
+          onRequestGrades={jest.fn()}
           students={students}
           submissions={[{ studentId: 1, assessmentId: -5, grade: 30 }]}
           tabs={externalTabs}
@@ -1158,7 +1340,10 @@ describe('GradebookTable', () => {
           categories={[{ id: 2, title: 'External Assessments' }]}
           courseId={1}
           courseTitle="Course"
+          failedStudentIds={new Set()}
           gamificationEnabled={false}
+          loadedStudentIds={allLoaded(students)}
+          onRequestGrades={jest.fn()}
           students={students}
           submissions={[{ studentId: 1, assessmentId: -5, grade }]}
           tabs={[{ id: 200, title: 'Midterm', categoryId: 2 }]}
@@ -1240,7 +1425,10 @@ describe('GradebookTable', () => {
           categories={extCategories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled={false}
+          loadedStudentIds={allLoaded(aliceStudent)}
+          onRequestGrades={jest.fn()}
           students={aliceStudent}
           submissions={subs}
           tabs={extTabs}
@@ -1389,7 +1577,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled
+          loadedStudentIds={allLoaded(makeStudents(101))}
+          onRequestGrades={jest.fn()}
           students={makeStudents(101)}
           submissions={[]}
           tabs={tabs}
@@ -1441,7 +1632,10 @@ describe('GradebookTable', () => {
           categories={categories}
           courseId={1}
           courseTitle="Test Course"
+          failedStudentIds={new Set()}
           gamificationEnabled={false}
+          loadedStudentIds={allLoaded(students)}
+          onRequestGrades={jest.fn()}
           students={students}
           submissions={submissions}
           tabs={tabs}

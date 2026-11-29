@@ -5822,6 +5822,9 @@
   "course.gradebook.GradebookIndex.fetchFailure": {
     "defaultMessage": "Failed to retrieve Gradebook."
   },
+  "course.gradebook.gradesFetchFailure": {
+    "defaultMessage": "Failed to load some students' grades. Reload the page to try again."
+  },
   "course.gradebook.GradebookIndex.gradebook": {
     "defaultMessage": "Gradebook"
   },

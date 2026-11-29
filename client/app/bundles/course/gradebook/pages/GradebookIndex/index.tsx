@@ -1,4 +1,11 @@
-import { FC, useEffect, useMemo, useState, useTransition } from 'react';
+import {
+  FC,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+} from 'react';
 import { defineMessages } from 'react-intl';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { PeopleAlt } from '@mui/icons-material';
@@ -18,7 +25,7 @@ import GradebookSettingsButton from '../../components/manage/GradebookSettingsBu
 import OutOfRangeAlert from '../../components/OutOfRangeAlert';
 import WeightedGradebookTable from '../../components/WeightedGradebookTable';
 import WeightedViewHint from '../../components/WeightedViewHint';
-import fetchGradebook from '../../operations';
+import fetchGradebook, { fetchStudentGrades } from '../../operations';
 import { outOfRangeSummary } from '../../outOfRange';
 import {
   getAssessments,
@@ -26,14 +33,17 @@ import {
   getCapTotal,
   getCategories,
   getCourseMaxLevel,
+  getFailedStudentIds,
   getGamificationEnabled,
   getLevelContribution,
+  getLoadedStudentIds,
   getStudents,
   getSubmissions,
   getTabs,
   getUsingDefaultWeights,
   getWeightedViewEnabled,
 } from '../../selectors';
+import gradebookTranslations from '../../translations';
 
 const translations = defineMessages({
   gradebook: {
@@ -80,6 +90,8 @@ const GradebookIndex: FC = () => {
   const tabs = useAppSelector(getTabs);
   const students = useAppSelector(getStudents);
   const submissions = useAppSelector(getSubmissions);
+  const loadedStudentIds = useAppSelector(getLoadedStudentIds);
+  const failedStudentIds = useAppSelector(getFailedStudentIds);
   const gamificationEnabled = useAppSelector(getGamificationEnabled);
   const weightedViewEnabled = useAppSelector(getWeightedViewEnabled);
   const canManageWeights = useAppSelector(getCanManageWeights);
@@ -87,6 +99,17 @@ const GradebookIndex: FC = () => {
   const levelContribution = useAppSelector(getLevelContribution);
   const capTotal = useAppSelector(getCapTotal);
   const usingDefaultWeights = useAppSelector(getUsingDefaultWeights);
+
+  // The tables ask for the students they show. Student names render straight
+  // away; grades fill in as they arrive.
+  const requestGrades = useCallback(
+    (studentIds: number[]): void => {
+      dispatch(fetchStudentGrades(studentIds)).catch(() =>
+        toast.error(t(gradebookTranslations.gradesFetchFailure)),
+      );
+    },
+    [dispatch, t],
+  );
 
   const rangeSummary = useMemo(
     () => outOfRangeSummary(assessments, submissions),
@@ -152,8 +175,11 @@ const GradebookIndex: FC = () => {
         courseId={courseId}
         courseMaxLevel={courseMaxLevel}
         courseTitle={courseTitle}
+        failedStudentIds={failedStudentIds}
         gamificationEnabled={gamificationEnabled}
         levelContribution={levelContribution}
+        loadedStudentIds={loadedStudentIds}
+        onRequestGrades={requestGrades}
         students={students}
         submissions={submissions}
         tabs={tabs}
@@ -168,7 +194,10 @@ const GradebookIndex: FC = () => {
         categories={categories}
         courseId={courseId}
         courseTitle={courseTitle}
+        failedStudentIds={failedStudentIds}
         gamificationEnabled={gamificationEnabled}
+        loadedStudentIds={loadedStudentIds}
+        onRequestGrades={requestGrades}
         students={students}
         submissions={submissions}
         tabs={tabs}

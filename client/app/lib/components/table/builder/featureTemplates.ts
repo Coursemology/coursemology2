@@ -57,4 +57,10 @@ export interface SortTemplate {
   initially?: { by: string; order: 'asc' | 'desc' };
   enableRemoval?: boolean;
   resetOnHide?: boolean;
+  /**
+   * Whether a sort on this column, saved from an earlier visit, is restored.
+   * When it returns false, the table opens on `initially` instead. Restores
+   * every saved sort when omitted. Pass a stable function.
+   */
+  restorable?: (columnId: string) => boolean;
 }

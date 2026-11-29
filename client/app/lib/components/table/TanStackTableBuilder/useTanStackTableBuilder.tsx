@@ -73,6 +73,7 @@ const useTanStackTableBuilder = <D extends object>(
     () => new Set(props.columns.map((c) => c.id ?? (c.of as string))),
     [props.columns],
   );
+  const restorable = props.sort?.restorable;
   const storedSortState = useMemo<SortingState>(() => {
     if (!effectiveSortStorageKey) return initialSortState;
     try {
@@ -80,11 +81,13 @@ const useTanStackTableBuilder = <D extends object>(
       if (!raw) return initialSortState;
       const parsed = JSON.parse(raw) as SortingState;
       if (!Array.isArray(parsed)) return initialSortState;
+      if (restorable && !parsed.every((s) => restorable(s.id)))
+        return initialSortState;
       return parsed;
     } catch {
       return initialSortState;
     }
-  }, [effectiveSortStorageKey, initialSortState]);
+  }, [effectiveSortStorageKey, initialSortState, restorable]);
   const [sorting, setSorting] = useState<SortingState>(storedSortState);
   const [pagination, setPagination] = useState({
     pageSize:

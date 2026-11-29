@@ -6,6 +6,7 @@ import {
   ImportCommitSummary,
   ImportPreviewRequest,
   ImportPreviewResult,
+  StudentGradesData,
   UpdateWeightsPayload,
 } from 'types/course/gradebook';
 
@@ -20,6 +21,11 @@ export default class GradebookAPI extends BaseCourseAPI {
 
   index(): APIResponse<GradebookData> {
     return this.client.get(this.#urlPrefix);
+  }
+
+  // A POST so the ids travel in the body: a whole class's ids outgrow URL limits.
+  grades(studentIds: number[]): APIResponse<StudentGradesData> {
+    return this.client.post(`${this.#urlPrefix}/grades`, { studentIds });
   }
 
   updateWeights(payload: UpdateWeightsPayload): APIResponse<GradebookData> {

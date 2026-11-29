@@ -33,7 +33,10 @@ const preloadedState = {
   gradebook: {
     categories: [],
     students: [],
-    submissions: [],
+    externalGrades: [],
+    gradesByStudent: {},
+    pendingStudentIds: {},
+    failedStudentIds: {},
     gamificationEnabled: false,
     weightedViewEnabled: false,
     canManageWeights: true,

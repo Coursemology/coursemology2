@@ -71,10 +71,12 @@ import {
 } from '../computeWeighted';
 import { parseFormula } from '../levelFormula';
 import { externalClamp } from '../outOfRange';
+import useRequestGrades from '../useRequestGrades';
 
 import ProjectedTotalHint, {
   projectedTotalPolicyTranslations,
 } from './ProjectedTotalHint';
+import UnloadedGrade from './UnloadedGrade';
 import WeightedGradebookColumnTree from './WeightedGradebookColumnTree';
 
 const INLINE_FLEX = 'inline-flex';
@@ -287,6 +289,12 @@ interface Props {
   assessments: AssessmentData[];
   students: StudentData[];
   submissions: SubmissionData[];
+  /** Students whose internal-assessment grades have loaded. */
+  loadedStudentIds: ReadonlySet<number>;
+  /** Students whose request for grades failed. */
+  failedStudentIds: ReadonlySet<number>;
+  /** Asks for these students' grades; loaded or pending ones are skipped. */
+  onRequestGrades: (studentIds: number[]) => void;
   canManageWeights: boolean;
   courseTitle: string;
   courseId: number;
@@ -341,6 +349,9 @@ const WeightedGradebookTable = ({
   assessments,
   students,
   submissions,
+  loadedStudentIds,
+  failedStudentIds,
+  onRequestGrades,
   canManageWeights,
   courseTitle,
   courseId,
@@ -359,6 +370,18 @@ const WeightedGradebookTable = ({
     () => new Map(assessments.map((a) => [a.id, a])),
     [assessments],
   );
+
+  // Until a student's internal grades load, any tab holding an internal
+  // assessment, and so the total, would be computed from external grades only.
+  // Those cells show a loading indicator instead; external-only tabs are exact.
+  const tabHasInternalAssessment = useMemo(
+    () =>
+      tabs.map((tab) =>
+        assessments.some((a) => a.tabId === tab.id && !a.external),
+      ),
+    [tabs, assessments],
+  );
+  const anyTabHasInternalAssessment = tabHasInternalAssessment.some(Boolean);
 
   const tabDisplayValue = (
     sub: number | null,
@@ -710,22 +733,32 @@ const WeightedGradebookTable = ({
     unscoreableIds,
   ]);
 
+  // Decimal places come from loaded rows only: a partial total would otherwise
+  // set a column's precision. They may grow as more students load.
   const columnPrecisions = useMemo(() => {
+    const loadedRows = rows.filter((r) => loadedStudentIds.has(r.studentId));
     const tabPrecs = tabs.map((tab, idx) =>
       columnPrecision(
-        rows.map((r) =>
+        loadedRows.map((r) =>
           tabDisplayValue(r.subtotals[idx], tab.gradebookWeight ?? 0),
         ),
       ),
     );
     return {
       tabs: tabPrecs,
-      total: columnPrecision(rows.map((r) => totalDisplayValue(r.total))),
+      total: columnPrecision(loadedRows.map((r) => totalDisplayValue(r.total))),
       level: columnPrecision(
         rows.map((r) => levelDisplayValue(r.levelContribution ?? null)),
       ),
     };
-  }, [rows, tabs, displayMode, totalWeight, levelContribution.weight]);
+  }, [
+    rows,
+    loadedStudentIds,
+    tabs,
+    displayMode,
+    totalWeight,
+    levelContribution.weight,
+  ]);
 
   // Renders a student's weighted-total cell. When the cap is on and the raw total
   // exceeds 100, the displayed 100 is indistinguishable from a genuine 100 — so
@@ -908,6 +941,11 @@ const WeightedGradebookTable = ({
   });
 
   const toolbar = toolbarProps!;
+
+  useRequestGrades(
+    body.rows.map((row) => row.original.studentId),
+    onRequestGrades,
+  );
 
   const selectedCount = body.selectedCount ?? 0;
   const directExportLabel = useMemo((): string => {
@@ -1376,6 +1414,10 @@ const WeightedGradebookTable = ({
                   const rowProps = body.forEachRow(row, idx);
                   const studentId = row.original.studentId;
                   const isExpanded = expandedId === studentId;
+                  const gradesLoaded = loadedStudentIds.has(studentId);
+                  const unloadedGrade = (
+                    <UnloadedGrade failed={failedStudentIds.has(studentId)} />
+                  );
                   return (
                     <Fragment key={rowProps.id}>
                       <TableRow
@@ -1416,6 +1458,7 @@ const WeightedGradebookTable = ({
                             bgcolor: 'background.paper',
                           }}
                         >
+                          {/* The breakdown needs the student's grades. */}
                           <IconButton
                             aria-label={t(
                               isExpanded
@@ -1423,6 +1466,7 @@ const WeightedGradebookTable = ({
                                 : translations.expandRow,
                               { name: row.original.name },
                             )}
+                            disabled={!gradesLoaded}
                             onClick={() => toggleExpanded(studentId)}
                             size="small"
                             sx={{
@@ -1524,47 +1568,53 @@ const WeightedGradebookTable = ({
                                   `${studentId}:${externalAid}`,
                                 )
                               : undefined;
+                          let content: ReactNode = valueText;
+                          if (!gradesLoaded && tabHasInternalAssessment[i]) {
+                            content = unloadedGrade;
+                          } else if (clampInfo) {
+                            content = (
+                              <span
+                                style={{
+                                  display: INLINE_FLEX,
+                                  alignItems: 'center',
+                                  justifyContent: 'flex-end',
+                                  gap: 2,
+                                }}
+                              >
+                                <Tooltip
+                                  title={t(
+                                    clampInfo.bound === 'above'
+                                      ? translations.externalCellCapped
+                                      : translations.externalCellFloored,
+                                    {
+                                      max: clampInfo.max,
+                                      raw: clampInfo.raw.toFixed(2),
+                                    },
+                                  )}
+                                >
+                                  <WarningAmber
+                                    color="warning"
+                                    fontSize="inherit"
+                                  />
+                                </Tooltip>
+                                {valueText}
+                              </span>
+                            );
+                          }
                           return (
                             <TableCell
                               key={tabs[i].id}
                               align="right"
                               {...groupEndIf(tabIsCategoryEnd[i])}
                             >
-                              {clampInfo ? (
-                                <span
-                                  style={{
-                                    display: INLINE_FLEX,
-                                    alignItems: 'center',
-                                    justifyContent: 'flex-end',
-                                    gap: 2,
-                                  }}
-                                >
-                                  <Tooltip
-                                    title={t(
-                                      clampInfo.bound === 'above'
-                                        ? translations.externalCellCapped
-                                        : translations.externalCellFloored,
-                                      {
-                                        max: clampInfo.max,
-                                        raw: clampInfo.raw.toFixed(2),
-                                      },
-                                    )}
-                                  >
-                                    <WarningAmber
-                                      color="warning"
-                                      fontSize="inherit"
-                                    />
-                                  </Tooltip>
-                                  {valueText}
-                                </span>
-                              ) : (
-                                valueText
-                              )}
+                              {content}
                             </TableCell>
                           );
                         })}
                         <TableCell align="right">
-                          {renderTotalCell(row.original.total)}
+                          {!gradesLoaded && anyTabHasInternalAssessment
+                            ? unloadedGrade
+                            : renderTotalCell(row.original.total)}
                         </TableCell>
                       </TableRow>
                       {isExpanded &&

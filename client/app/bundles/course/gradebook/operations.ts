@@ -11,10 +11,40 @@ import CourseAPI from 'api/course';
 
 import { actions } from './store';
 
+// A page load: internal grades kept from an earlier visit may be stale, so they
+// are dropped and reloaded as the tables ask for them.
 const fetchGradebook = (): Operation => async (dispatch) => {
+  dispatch(actions.resetStudentGrades());
   const response = await CourseAPI.gradebook.index();
   dispatch(actions.saveGradebook(response.data));
 };
+
+// Loads internal grades for the given students, skipping any already loaded or
+// on their way, so callers can ask for every student they show. Students whose
+// last request failed are skipped too: they show an error instead of retrying
+// on every page change. On failure the students are marked failed.
+export const fetchStudentGrades =
+  (studentIds: number[]): Operation =>
+  async (dispatch, getState) => {
+    const { gradesByStudent, pendingStudentIds, failedStudentIds } =
+      getState().gradebook;
+    const missing = studentIds.filter(
+      (id) =>
+        !(id in gradesByStudent) &&
+        !pendingStudentIds[id] &&
+        !failedStudentIds[id],
+    );
+    if (missing.length === 0) return;
+
+    dispatch(actions.requestStudentGrades(missing));
+    try {
+      const response = await CourseAPI.gradebook.grades(missing);
+      dispatch(actions.saveStudentGrades(missing, response.data.submissions));
+    } catch (error) {
+      dispatch(actions.failStudentGrades(missing));
+      throw error;
+    }
+  };
 
 // While no weight is saved, the server splits 100 across the tabs that exist, in
 // their order. Re-read the gradebook after adding, removing or reordering an
@@ -121,7 +151,7 @@ export const setExternalGrade =
   (assessmentId: number, studentId: number, grade: number | null): Operation =>
   async (dispatch, getState) => {
     const prev =
-      getState().gradebook.submissions.find(
+      getState().gradebook.externalGrades.find(
         (s) => s.studentId === studentId && s.assessmentId === assessmentId,
       )?.grade ?? null;
     dispatch(actions.setExternalGrade({ studentId, assessmentId, grade }));
