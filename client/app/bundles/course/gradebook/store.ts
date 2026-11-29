@@ -24,13 +24,27 @@ const DELETE_EXTERNAL_ASSESSMENT =
 const REORDER_EXTERNAL_ASSESSMENTS =
   'course/gradebook/REORDER_EXTERNAL_ASSESSMENTS';
 const SET_EXTERNAL_GRADE = 'course/gradebook/SET_EXTERNAL_GRADE';
+const RESET_STUDENT_GRADES = 'course/gradebook/RESET_STUDENT_GRADES';
+const REQUEST_STUDENT_GRADES = 'course/gradebook/REQUEST_STUDENT_GRADES';
+const SAVE_STUDENT_GRADES = 'course/gradebook/SAVE_STUDENT_GRADES';
+const FAIL_STUDENT_GRADES = 'course/gradebook/FAIL_STUDENT_GRADES';
 
 interface GradebookState {
   categories: CategoryData[];
   tabs: TabData[];
   assessments: AssessmentData[];
   students: StudentData[];
-  submissions: SubmissionData[];
+  // External-assessment grades, which arrive with the rest of the gradebook.
+  externalGrades: SubmissionData[];
+  // Internal-assessment grades, loaded a few students at a time and keyed by
+  // student id. A key means that student's grades have loaded; an empty list
+  // means they have none.
+  gradesByStudent: Record<number, SubmissionData[]>;
+  // Students whose grades have been requested and haven't arrived yet.
+  pendingStudentIds: Record<number, true>;
+  // Students whose last request for grades failed. The visible-page requests
+  // skip them, so they show an error rather than retrying on every page change.
+  failedStudentIds: Record<number, true>;
   gamificationEnabled: boolean;
   weightedViewEnabled: boolean;
   canManageWeights: boolean;
@@ -65,13 +79,31 @@ interface SetExternalGradeAction {
   type: typeof SET_EXTERNAL_GRADE;
   payload: ExternalGradePayload;
 }
+interface ResetStudentGradesAction {
+  type: typeof RESET_STUDENT_GRADES;
+}
+interface RequestStudentGradesAction {
+  type: typeof REQUEST_STUDENT_GRADES;
+  payload: number[];
+}
+interface SaveStudentGradesAction {
+  type: typeof SAVE_STUDENT_GRADES;
+  payload: { studentIds: number[]; submissions: SubmissionData[] };
+}
+interface FailStudentGradesAction {
+  type: typeof FAIL_STUDENT_GRADES;
+  payload: number[];
+}
 
 const initialState: GradebookState = {
   categories: [],
   tabs: [],
   assessments: [],
   students: [],
-  submissions: [],
+  externalGrades: [],
+  gradesByStudent: {},
+  pendingStudentIds: {},
+  failedStudentIds: {},
   gamificationEnabled: false,
   weightedViewEnabled: false,
   canManageWeights: false,
@@ -96,15 +128,22 @@ const reducer = produce(
       | UpdateExternalAssessmentAction
       | DeleteExternalAssessmentAction
       | ReorderExternalAssessmentsAction
-      | SetExternalGradeAction,
+      | SetExternalGradeAction
+      | ResetStudentGradesAction
+      | RequestStudentGradesAction
+      | SaveStudentGradesAction
+      | FailStudentGradesAction,
   ) => {
     switch (action.type) {
+      // Refreshes after an import, a weights save or an external-assessment
+      // change also land here. None of them changes internal grades, so the
+      // loaded ones are kept; a page load clears them with RESET_STUDENT_GRADES.
       case SAVE_GRADEBOOK: {
         draft.categories = action.payload.categories;
         draft.tabs = action.payload.tabs;
         draft.assessments = action.payload.assessments;
         draft.students = action.payload.students;
-        draft.submissions = action.payload.submissions;
+        draft.externalGrades = action.payload.submissions;
         draft.gamificationEnabled = action.payload.gamificationEnabled;
         draft.weightedViewEnabled = action.payload.weightedViewEnabled;
         draft.canManageWeights = action.payload.canManageWeights;
@@ -150,7 +189,7 @@ const reducer = produce(
         const id = action.payload;
         const removed = draft.assessments.find((a) => a.id === id);
         draft.assessments = draft.assessments.filter((a) => a.id !== id);
-        draft.submissions = draft.submissions.filter(
+        draft.externalGrades = draft.externalGrades.filter(
           (s) => s.assessmentId !== id,
         );
         if (
@@ -206,11 +245,46 @@ const reducer = produce(
       }
       case SET_EXTERNAL_GRADE: {
         const { studentId, assessmentId, grade } = action.payload;
-        const existing = draft.submissions.find(
+        const existing = draft.externalGrades.find(
           (s) => s.studentId === studentId && s.assessmentId === assessmentId,
         );
         if (existing) existing.grade = grade;
-        else draft.submissions.push({ studentId, assessmentId, grade });
+        else draft.externalGrades.push({ studentId, assessmentId, grade });
+        break;
+      }
+      case RESET_STUDENT_GRADES: {
+        draft.gradesByStudent = {};
+        draft.pendingStudentIds = {};
+        draft.failedStudentIds = {};
+        break;
+      }
+      // A request that explicitly includes failed students retries them.
+      case REQUEST_STUDENT_GRADES: {
+        action.payload.forEach((id) => {
+          draft.pendingStudentIds[id] = true;
+          delete draft.failedStudentIds[id];
+        });
+        break;
+      }
+      // Every requested student gets an entry, even with no submissions, so
+      // they count as loaded. Replacing the entry makes a repeat harmless.
+      case SAVE_STUDENT_GRADES: {
+        const { studentIds, submissions } = action.payload;
+        studentIds.forEach((id) => {
+          draft.gradesByStudent[id] = [];
+          delete draft.pendingStudentIds[id];
+          delete draft.failedStudentIds[id];
+        });
+        submissions.forEach((s) => {
+          (draft.gradesByStudent[s.studentId] ??= []).push(s);
+        });
+        break;
+      }
+      case FAIL_STUDENT_GRADES: {
+        action.payload.forEach((id) => {
+          delete draft.pendingStudentIds[id];
+          draft.failedStudentIds[id] = true;
+        });
         break;
       }
       default:
@@ -247,6 +321,24 @@ export const actions = {
   setExternalGrade: (
     payload: ExternalGradePayload,
   ): SetExternalGradeAction => ({ type: SET_EXTERNAL_GRADE, payload }),
+  resetStudentGrades: (): ResetStudentGradesAction => ({
+    type: RESET_STUDENT_GRADES,
+  }),
+  requestStudentGrades: (studentIds: number[]): RequestStudentGradesAction => ({
+    type: REQUEST_STUDENT_GRADES,
+    payload: studentIds,
+  }),
+  saveStudentGrades: (
+    studentIds: number[],
+    submissions: SubmissionData[],
+  ): SaveStudentGradesAction => ({
+    type: SAVE_STUDENT_GRADES,
+    payload: { studentIds, submissions },
+  }),
+  failStudentGrades: (studentIds: number[]): FailStudentGradesAction => ({
+    type: FAIL_STUDENT_GRADES,
+    payload: studentIds,
+  }),
 };
 
 export default reducer;

@@ -1,3 +1,10 @@
+import type { AppState } from 'store';
+
+import {
+  getFailedStudentIds,
+  getLoadedStudentIds,
+  getSubmissions,
+} from '../selectors';
 import reducer, { actions } from '../store';
 
 const EXTERNAL_ASSESSMENTS = 'External Assessments';
@@ -13,7 +20,10 @@ const baseState = {
     { id: 102, title: 'A2', tabId: 1, maxGrade: 100 },
   ],
   students: [],
-  submissions: [],
+  externalGrades: [],
+  gradesByStudent: {},
+  pendingStudentIds: {},
+  failedStudentIds: {},
   gamificationEnabled: false,
   weightedViewEnabled: false,
   canManageWeights: false,
@@ -37,7 +47,10 @@ describe('SAVE_GRADEBOOK reducer', () => {
       tabs: [],
       assessments: [],
       students: [],
-      submissions: [],
+      externalGrades: [],
+      gradesByStudent: {},
+      pendingStudentIds: {},
+      failedStudentIds: {},
       gamificationEnabled: false,
       weightedViewEnabled: false,
       canManageWeights: false,
@@ -81,7 +94,7 @@ describe('SAVE_GRADEBOOK reducer', () => {
     expect(next.categories).toHaveLength(1);
     expect(next.tabs[0].gradebookWeight).toBe(50);
     expect(next.assessments[0].id).toBe(100);
-    expect(next.submissions[0].grade).toBe(8);
+    expect(next.externalGrades[0].grade).toBe(8);
     expect(next.gamificationEnabled).toBe(true);
     expect(next.weightedViewEnabled).toBe(true);
     expect(next.canManageWeights).toBe(true);
@@ -149,7 +162,10 @@ describe('external assessment reducers', () => {
     tabs: [{ id: 10, title: 'Tab 1', categoryId: 1 }],
     assessments: [{ id: 100, title: 'Quiz 1', tabId: 10, maxGrade: 10 }],
     students: [],
-    submissions: [{ studentId: 1, assessmentId: 100, grade: 8 }],
+    externalGrades: [],
+    gradesByStudent: {},
+    pendingStudentIds: {},
+    failedStudentIds: {},
     gamificationEnabled: false,
     userId: 0,
     weightedViewEnabled: false,
@@ -293,15 +309,17 @@ describe('external assessment reducers', () => {
         { id: -5, title: 'Midterm', tabId: 200, maxGrade: 50, external: true },
       ],
       tabs: [...state.tabs, { id: 200, title: 'Midterm', categoryId: 2 }],
-      submissions: [
-        ...state.submissions,
+      externalGrades: [
+        ...state.externalGrades,
         { studentId: 1, assessmentId: -5, grade: 30 },
       ],
     };
     const next = reducer(seeded, actions.deleteExternalAssessment(-5));
     expect(next.assessments.find((a) => a.id === -5)).toBeUndefined();
     expect(next.tabs.find((t) => t.id === 200)).toBeUndefined();
-    expect(next.submissions.find((s) => s.assessmentId === -5)).toBeUndefined();
+    expect(
+      next.externalGrades.find((s) => s.assessmentId === -5),
+    ).toBeUndefined();
   });
 
   it('deleteExternalAssessment drops the synthetic category once its last external is gone', () => {
@@ -345,7 +363,7 @@ describe('external assessment reducers', () => {
       actions.setExternalGrade({ studentId: 1, assessmentId: -5, grade: 42 }),
     );
     expect(
-      inserted.submissions.find(
+      inserted.externalGrades.find(
         (s) => s.studentId === 1 && s.assessmentId === -5,
       )?.grade,
     ).toBe(42);
@@ -355,12 +373,12 @@ describe('external assessment reducers', () => {
       actions.setExternalGrade({ studentId: 1, assessmentId: -5, grade: 17 }),
     );
     expect(
-      updated.submissions.filter(
+      updated.externalGrades.filter(
         (s) => s.studentId === 1 && s.assessmentId === -5,
       ),
     ).toHaveLength(1);
     expect(
-      updated.submissions.find(
+      updated.externalGrades.find(
         (s) => s.studentId === 1 && s.assessmentId === -5,
       )?.grade,
     ).toBe(17);
@@ -372,8 +390,9 @@ describe('external assessment reducers', () => {
       actions.setExternalGrade({ studentId: 1, assessmentId: -5, grade: null }),
     );
     expect(
-      next.submissions.find((s) => s.studentId === 1 && s.assessmentId === -5)
-        ?.grade,
+      next.externalGrades.find(
+        (s) => s.studentId === 1 && s.assessmentId === -5,
+      )?.grade,
     ).toBeNull();
   });
 
@@ -466,5 +485,160 @@ describe('external assessment reducers', () => {
     expect(next.assessments.find((a) => a.id === -5)).toBeDefined();
     expect(next.tabs.find((t) => t.id === 200)).toBeDefined();
     expect(next.categories.find((c) => c.id === 2)).toBeDefined();
+  });
+});
+
+describe('student grades', () => {
+  const sub = (
+    studentId: number,
+    assessmentId: number,
+    grade: number | null,
+  ): { studentId: number; assessmentId: number; grade: number | null } => ({
+    studentId,
+    assessmentId,
+    grade,
+  });
+
+  const gradebookPayload = {
+    categories: [],
+    tabs: [],
+    assessments: [],
+    students: [],
+    submissions: [sub(1, -5, 30)],
+    gamificationEnabled: false,
+    weightedViewEnabled: false,
+    canManageWeights: false,
+    courseMaxLevel: 0,
+    levelContribution: {
+      enabled: false,
+      formula: '',
+      weight: 0,
+      show: false,
+      clamp: true,
+    },
+  };
+
+  it('marks requested students as pending', () => {
+    const next = reducer(undefined, actions.requestStudentGrades([1, 2]));
+    expect(next.pendingStudentIds).toEqual({ 1: true, 2: true });
+  });
+
+  it('saves an entry for every requested student, including those with no grades', () => {
+    const pending = reducer(undefined, actions.requestStudentGrades([1, 2]));
+    const next = reducer(
+      pending,
+      actions.saveStudentGrades([1, 2], [sub(1, 100, 8), sub(1, 101, 5)]),
+    );
+    expect(next.gradesByStudent).toEqual({
+      1: [sub(1, 100, 8), sub(1, 101, 5)],
+      2: [],
+    });
+    expect(next.pendingStudentIds).toEqual({});
+  });
+
+  it("replaces a student's grades when they arrive again, rather than duplicating them", () => {
+    const once = reducer(
+      undefined,
+      actions.saveStudentGrades([1], [sub(1, 100, 8)]),
+    );
+    const twice = reducer(
+      once,
+      actions.saveStudentGrades([1], [sub(1, 100, 9)]),
+    );
+    expect(twice.gradesByStudent[1]).toEqual([sub(1, 100, 9)]);
+  });
+
+  it('marks students failed, not pending, when their request fails', () => {
+    const pending = reducer(undefined, actions.requestStudentGrades([1, 2]));
+    const next = reducer(pending, actions.failStudentGrades([1]));
+    expect(next.pendingStudentIds).toEqual({ 2: true });
+    expect(next.failedStudentIds).toEqual({ 1: true });
+    expect(next.gradesByStudent).toEqual({});
+  });
+
+  it('clears the failure when a failed student is requested again, and once their grades arrive', () => {
+    const failed = reducer(
+      reducer(undefined, actions.requestStudentGrades([1, 2])),
+      actions.failStudentGrades([1, 2]),
+    );
+    const retrying = reducer(failed, actions.requestStudentGrades([1]));
+    expect(retrying.failedStudentIds).toEqual({ 2: true });
+    expect(retrying.pendingStudentIds).toEqual({ 1: true });
+
+    const saved = reducer(
+      failed,
+      actions.saveStudentGrades([2], [sub(2, 100, 7)]),
+    );
+    expect(saved.failedStudentIds).toEqual({ 1: true });
+    expect(saved.gradesByStudent[2]).toEqual([sub(2, 100, 7)]);
+  });
+
+  it('keeps loaded grades when the gradebook is saved again, and takes its submissions as external grades', () => {
+    const loaded = reducer(
+      undefined,
+      actions.saveStudentGrades([1], [sub(1, 100, 8)]),
+    );
+    const next = reducer(loaded, actions.saveGradebook(gradebookPayload));
+    expect(next.gradesByStudent).toEqual({ 1: [sub(1, 100, 8)] });
+    expect(next.externalGrades).toEqual([sub(1, -5, 30)]);
+  });
+
+  it('drops loaded, pending and failed grades on reset', () => {
+    const loaded = reducer(
+      reducer(
+        reducer(undefined, actions.saveStudentGrades([1], [sub(1, 100, 8)])),
+        actions.requestStudentGrades([2, 3]),
+      ),
+      actions.failStudentGrades([3]),
+    );
+    const next = reducer(loaded, actions.resetStudentGrades());
+    expect(next.gradesByStudent).toEqual({});
+    expect(next.pendingStudentIds).toEqual({});
+    expect(next.failedStudentIds).toEqual({});
+  });
+
+  describe('selectors', () => {
+    const appState = (gradebook: ReturnType<typeof reducer>): AppState =>
+      ({ gradebook }) as unknown as AppState;
+
+    const loadedState = appState(
+      reducer(
+        reducer(undefined, actions.saveGradebook(gradebookPayload)),
+        actions.saveStudentGrades([1, 2], [sub(1, 100, 8)]),
+      ),
+    );
+
+    it("merges external grades with every loaded student's internal grades", () => {
+      expect(getSubmissions(loadedState)).toEqual([
+        sub(1, -5, 30),
+        sub(1, 100, 8),
+      ]);
+    });
+
+    it('lists the students whose request failed', () => {
+      const failedState = appState(
+        reducer(
+          reducer(undefined, actions.requestStudentGrades([4, 5])),
+          actions.failStudentGrades([4]),
+        ),
+      );
+      expect(getFailedStudentIds(failedState)).toEqual(new Set([4]));
+    });
+
+    it('lists the students whose grades have loaded', () => {
+      expect([...getLoadedStudentIds(loadedState)].sort()).toEqual([1, 2]);
+      expect(
+        getLoadedStudentIds(
+          appState(reducer(undefined, actions.requestStudentGrades([3]))),
+        ),
+      ).toEqual(new Set());
+    });
+
+    it("returns the same objects for the same state, so the tables don't recompute", () => {
+      expect(getSubmissions(loadedState)).toBe(getSubmissions(loadedState));
+      expect(getLoadedStudentIds(loadedState)).toBe(
+        getLoadedStudentIds(loadedState),
+      );
+    });
   });
 });

@@ -5804,6 +5804,9 @@
   "course.gradebook.GradebookIndex.fetchFailure": {
     "defaultMessage": "성적부를 불러오지 못했습니다."
   },
+  "course.gradebook.gradesFetchFailure": {
+    "defaultMessage": "일부 학생의 성적을 불러오지 못했습니다. 페이지를 새로고침하여 다시 시도하세요."
+  },
   "course.gradebook.GradebookIndex.gradebook": {
     "defaultMessage": "성적부"
   },

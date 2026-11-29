@@ -68,6 +68,12 @@ export interface GradebookData {
   usingDefaultWeights?: boolean;
 }
 
+// Internal-assessment grades for the requested students, from the grades
+// endpoint. GradebookData.submissions carries external grades only.
+export interface StudentGradesData {
+  submissions: SubmissionData[];
+}
+
 export interface UpdateWeightsPayload {
   weights: {
     tabId: number;

@@ -7,6 +7,7 @@ import fetchGradebook, {
   createExternalAssessment,
   deleteExternalAssessment,
   editExternalAssessment,
+  fetchStudentGrades,
   previewImport,
   reorderExternalAssessments,
   setExternalGrade,
@@ -129,7 +130,7 @@ describe('setExternalGrade', () => {
         dispatched.push(a);
         return a;
       }) as unknown as AppDispatch,
-      getState: () => ({ gradebook: { submissions } }) as never,
+      getState: () => ({ gradebook: { externalGrades: submissions } }) as never,
     };
   };
 
@@ -476,7 +477,8 @@ describe('simple pass-through thunks', () => {
     };
   };
 
-  it('fetchGradebook dispatches saveGradebook with the index response', async () => {
+  // A page load drops internal grades from an earlier visit, which may be stale.
+  it('fetchGradebook resets loaded grades, then dispatches saveGradebook with the index response', async () => {
     const { dispatched, dispatch, getState } = passHarness();
     jest
       .spyOn(CourseAPI.gradebook, 'index')
@@ -484,10 +486,10 @@ describe('simple pass-through thunks', () => {
 
     await fetchGradebook()(dispatch, getState, {});
 
-    expect(dispatched).toContainEqual({
-      type: 'course/gradebook/SAVE_GRADEBOOK',
-      payload: { loaded: true },
-    });
+    expect(dispatched).toEqual([
+      { type: 'course/gradebook/RESET_STUDENT_GRADES' },
+      { type: 'course/gradebook/SAVE_GRADEBOOK', payload: { loaded: true } },
+    ]);
   });
 
   // The response is the index payload, so the saved weights and the server's
@@ -546,5 +548,100 @@ describe('updateGradebookWeights capTotal', () => {
     expect(spy).toHaveBeenCalledWith(
       expect.not.objectContaining({ capTotal: expect.anything() }),
     );
+  });
+});
+
+describe('fetchStudentGrades', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  const studentGradesHarness = (
+    gradesByStudent: Record<number, unknown[]> = {},
+    pendingStudentIds: Record<number, true> = {},
+    failedStudentIds: Record<number, true> = {},
+  ): {
+    dispatched: { type: string; payload: unknown }[];
+    dispatch: AppDispatch;
+    getState: () => never;
+  } => {
+    const dispatched: { type: string; payload: unknown }[] = [];
+    return {
+      dispatched,
+      dispatch: ((a: { type: string; payload: unknown }) => {
+        dispatched.push(a);
+        return a;
+      }) as unknown as AppDispatch,
+      getState: (() => ({
+        gradebook: { gradesByStudent, pendingStudentIds, failedStudentIds },
+      })) as unknown as () => never,
+    };
+  };
+
+  const REQUEST = 'course/gradebook/REQUEST_STUDENT_GRADES';
+  const SAVE = 'course/gradebook/SAVE_STUDENT_GRADES';
+  const FAIL = 'course/gradebook/FAIL_STUDENT_GRADES';
+
+  it('requests only students neither loaded nor pending, then saves their grades', async () => {
+    const { dispatched, dispatch, getState } = studentGradesHarness(
+      { 1: [] },
+      { 2: true },
+    );
+    const submissions = [{ studentId: 3, assessmentId: 100, grade: 8 }];
+    const spy = jest
+      .spyOn(CourseAPI.gradebook, 'grades')
+      .mockResolvedValue({ data: { submissions } } as never);
+
+    await fetchStudentGrades([1, 2, 3, 4])(dispatch, getState, {});
+
+    expect(spy).toHaveBeenCalledWith([3, 4]);
+    expect(dispatched).toEqual([
+      { type: REQUEST, payload: [3, 4] },
+      { type: SAVE, payload: { studentIds: [3, 4], submissions } },
+    ]);
+  });
+
+  // A failed student shows an error rather than retrying on every page change.
+  it('skips students whose last request failed', async () => {
+    const { dispatched, dispatch, getState } = studentGradesHarness(
+      {},
+      {},
+      { 1: true },
+    );
+    const spy = jest
+      .spyOn(CourseAPI.gradebook, 'grades')
+      .mockResolvedValue({ data: { submissions: [] } } as never);
+
+    await fetchStudentGrades([1, 2])(dispatch, getState, {});
+
+    expect(spy).toHaveBeenCalledWith([2]);
+    expect(dispatched[0]).toEqual({ type: REQUEST, payload: [2] });
+  });
+
+  it('sends no request when every student is loaded or pending', async () => {
+    const { dispatched, dispatch, getState } = studentGradesHarness(
+      { 1: [] },
+      { 2: true },
+    );
+    const spy = jest.spyOn(CourseAPI.gradebook, 'grades');
+
+    await fetchStudentGrades([1, 2])(dispatch, getState, {});
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(dispatched).toEqual([]);
+  });
+
+  it('stops treating the students as pending and rethrows when the request fails', async () => {
+    const { dispatched, dispatch, getState } = studentGradesHarness();
+    jest
+      .spyOn(CourseAPI.gradebook, 'grades')
+      .mockRejectedValue(new Error('boom'));
+
+    await expect(
+      fetchStudentGrades([5, 6])(dispatch, getState, {}),
+    ).rejects.toThrow('boom');
+
+    expect(dispatched).toEqual([
+      { type: REQUEST, payload: [5, 6] },
+      { type: FAIL, payload: [5, 6] },
+    ]);
   });
 });

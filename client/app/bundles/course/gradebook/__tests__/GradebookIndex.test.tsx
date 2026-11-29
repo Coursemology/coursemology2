@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from 'test-utils';
 
 import toast from 'lib/hooks/toast';
 
-import fetchGradebook from '../operations';
+import fetchGradebook, { fetchStudentGrades } from '../operations';
 import GradebookIndex from '../pages/GradebookIndex';
 
 // TestApp mounts a MemoryRouter, whose location lives in memory and never
@@ -28,9 +28,11 @@ jest.mock('lib/hooks/toast', () => ({
 jest.mock('../operations', () => ({
   __esModule: true,
   default: jest.fn(() => (): Promise<void> => Promise.resolve()),
+  fetchStudentGrades: jest.fn(() => (): Promise<void> => Promise.resolve()),
 }));
 
 const mockFetchGradebook = fetchGradebook as jest.Mock;
+const mockFetchStudentGrades = fetchStudentGrades as jest.Mock;
 
 const WEIGHTED_TABLE_TESTID = 'gradebook-weighted-table';
 
@@ -40,7 +42,10 @@ const emptyState = {
     tabs: [],
     assessments: [],
     students: [],
-    submissions: [],
+    externalGrades: [],
+    gradesByStudent: {},
+    pendingStudentIds: {},
+    failedStudentIds: {},
     gamificationEnabled: false,
     weightedViewEnabled: false,
     canManageWeights: false,
@@ -63,7 +68,10 @@ const noStudentsState = {
     tabs: [{ id: 10, title: 'Tab 1', categoryId: 1 }],
     assessments: [{ id: 100, title: 'Quiz 1', tabId: 10, maxGrade: 10 }],
     students: [],
-    submissions: [],
+    externalGrades: [],
+    gradesByStudent: {},
+    pendingStudentIds: {},
+    failedStudentIds: {},
     gamificationEnabled: false,
     weightedViewEnabled: false,
     canManageWeights: false,
@@ -96,9 +104,12 @@ const populatedState = {
         levelContribution: null,
       },
     ],
-    submissions: [
-      { studentId: 1, assessmentId: 100, submissionId: 1000, grade: 8 },
-    ],
+    externalGrades: [],
+    gradesByStudent: {
+      1: [{ studentId: 1, assessmentId: 100, submissionId: 1000, grade: 8 }],
+    },
+    pendingStudentIds: {},
+    failedStudentIds: {},
     gamificationEnabled: false,
     weightedViewEnabled: false,
     canManageWeights: false,
@@ -121,7 +132,8 @@ const studentsNoAssessmentsState = {
     categories: [],
     tabs: [],
     assessments: [],
-    submissions: [],
+    externalGrades: [],
+    gradesByStudent: { 1: [] },
   },
 };
 
@@ -179,9 +191,10 @@ const populatedStateExternalInRange = {
         floorAtZero: true,
       },
     ],
-    submissions: [
+    externalGrades: [
       { studentId: 1, assessmentId: 200, submissionId: 200, grade: 90 }, // within [0,100]
     ],
+    gradesByStudent: { 1: [] },
   },
 };
 
@@ -200,10 +213,12 @@ const populatedStateWithOutOfRangeGrade = {
         floorAtZero: true,
       },
     ],
-    submissions: [
-      { studentId: 1, assessmentId: 100, submissionId: 1000, grade: 8 },
+    externalGrades: [
       { studentId: 1, assessmentId: 200, submissionId: 200, grade: 110 }, // above max, capped
     ],
+    gradesByStudent: {
+      1: [{ studentId: 1, assessmentId: 100, submissionId: 1000, grade: 8 }],
+    },
   },
 };
 
@@ -217,7 +232,15 @@ const populatedStateWithOutOfRangeGradeWeighted = {
 beforeEach(() => {
   jest.clearAllMocks();
   mockFetchGradebook.mockReturnValue((): Promise<void> => Promise.resolve());
+  mockFetchStudentGrades.mockReturnValue(
+    (): Promise<void> => Promise.resolve(),
+  );
 });
+
+// Student 1 is listed, but their internal grades haven't loaded.
+const gradesPendingState = {
+  gradebook: { ...populatedState.gradebook, gradesByStudent: {} },
+};
 
 describe('GradebookIndex', () => {
   it('shows loading indicator initially', () => {
@@ -283,6 +306,28 @@ describe('GradebookIndex', () => {
     );
     render(<GradebookIndex />, { state: emptyState });
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("lists students straight away and asks for the shown students' grades", async () => {
+    render(<GradebookIndex />, { state: gradesPendingState });
+    expect(await screen.findByText('Alice')).toBeInTheDocument();
+    // Alice's Quiz 1 grade is still loading.
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockFetchStudentGrades).toHaveBeenCalledWith([1]),
+    );
+  });
+
+  it('shows an error toast when grades fail to load', async () => {
+    mockFetchStudentGrades.mockReturnValue(
+      (): Promise<never> => Promise.reject(new Error('Network error')),
+    );
+    render(<GradebookIndex />, { state: gradesPendingState });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Failed to load some students' grades. Reload the page to try again.",
+      ),
+    );
   });
 
   it('shows grade-only hint in column picker when gamification is disabled and no data cols selected', async () => {

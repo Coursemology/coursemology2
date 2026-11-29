@@ -20,6 +20,7 @@ jest.mock('lib/components/wrappers/I18nProvider');
 const USER_ID = 42;
 const WEIGHTED_STORAGE_KEY = `${USER_ID}:gradebook_weighted_columns_1`;
 const EXTERNAL_ID = 'External ID';
+const EXTERNAL_ASSESSMENTS = 'External Assessments';
 const LEVEL_CONTRIBUTION = 'Level Contribution';
 const ALICE_EMAIL = 'alice@example.com';
 
@@ -100,6 +101,9 @@ interface RenderWeightedOptions {
   levelContribution?: typeof defaultLevelContribution;
   capTotal?: boolean;
   usingDefaultWeights?: boolean;
+  loadedStudentIds?: ReadonlySet<number>;
+  failedStudentIds?: ReadonlySet<number>;
+  onRequestGrades?: (studentIds: number[]) => void;
   toolbarAction?: JSX.Element;
 }
 
@@ -122,8 +126,13 @@ const renderWeighted = (
       courseId={opts.courseId ?? 1}
       courseMaxLevel={opts.courseMaxLevel ?? 0}
       courseTitle={opts.courseTitle ?? 'Test Course'}
+      failedStudentIds={opts.failedStudentIds ?? new Set()}
       gamificationEnabled={opts.gamificationEnabled ?? false}
       levelContribution={opts.levelContribution ?? defaultLevelContribution}
+      loadedStudentIds={
+        opts.loadedStudentIds ?? new Set(students.map((s) => s.id))
+      }
+      onRequestGrades={opts.onRequestGrades ?? jest.fn()}
       students={students}
       submissions={submissions}
       tabs={tabs}
@@ -1782,6 +1791,90 @@ describe('WeightedGradebookTable', () => {
     });
   });
 
+  // Internal grades load a page of students at a time; external grades arrive
+  // with the rest of the gradebook.
+  describe('grades that are still loading', () => {
+    // Tab 1 holds an internal quiz; the Midterm tab holds one external
+    // assessment. Alice's grades have loaded, Bob's haven't.
+    const renderPartlyLoaded = (
+      onRequestGrades = jest.fn(),
+      failedStudentIds: ReadonlySet<number> = new Set(),
+    ): void => {
+      renderWeighted({
+        categories: [
+          makeCategory(1, 'Cat A'),
+          makeCategory(2, EXTERNAL_ASSESSMENTS),
+        ],
+        tabs: [makeTab(10, 'Tab 1', 1, 50), makeTab(200, 'Midterm', 2, 50)],
+        assessments: [
+          makeAssessment(100, 'Quiz 1', 10, 10),
+          {
+            id: -5,
+            title: 'Midterm',
+            tabId: 200,
+            maxGrade: 50,
+            external: true,
+          },
+        ],
+        students: [makeStudent(1, 'Alice'), makeStudent(2, 'Bob')],
+        submissions: [
+          makeSub(1, 100, 8),
+          makeSub(1, -5, 25),
+          makeSub(2, -5, 30),
+        ],
+        loadedStudentIds: new Set([1]),
+        failedStudentIds,
+        onRequestGrades,
+      });
+    };
+
+    const rowOf = (name: string): HTMLElement =>
+      screen.getAllByText(name)[0].closest('tr')!;
+
+    it('shows loading indicators for tabs with internal assessments and the total', () => {
+      renderPartlyLoaded();
+      // Bob: internal tab and total are loading; the external tab (30/50 × 50) is exact.
+      expect(within(rowOf('Bob')).getAllByRole('progressbar')).toHaveLength(2);
+      expect(within(rowOf('Bob')).getByText('30')).toBeInTheDocument();
+      // Alice: everything loaded (40 + 25 = 65).
+      expect(
+        within(rowOf('Alice')).queryByRole('progressbar'),
+      ).not.toBeInTheDocument();
+      expect(within(rowOf('Alice')).getByText('65')).toBeInTheDocument();
+    });
+
+    it('shows red error icons instead of loading indicators when the request failed', () => {
+      renderPartlyLoaded(jest.fn(), new Set([2]));
+      const message =
+        "Failed to load some students' grades. Reload the page to try again.";
+      expect(
+        within(rowOf('Bob')).queryByRole('progressbar'),
+      ).not.toBeInTheDocument();
+      // The internal tab and the total; the external tab still shows its value.
+      expect(within(rowOf('Bob')).getAllByLabelText(message)).toHaveLength(2);
+      expect(within(rowOf('Bob')).getByText('30')).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /expand Bob/i }),
+      ).toBeDisabled();
+    });
+
+    it("can't expand a student's breakdown until their grades load", () => {
+      renderPartlyLoaded();
+      expect(
+        screen.getByRole('button', { name: /expand Bob/i }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: /expand Alice/i }),
+      ).toBeEnabled();
+    });
+
+    it('asks for the grades of the students on the page', async () => {
+      const onRequestGrades = jest.fn();
+      renderPartlyLoaded(onRequestGrades);
+      await waitFor(() => expect(onRequestGrades).toHaveBeenCalledWith([1, 2]));
+    });
+  });
+
   describe('external assessment regression', () => {
     it('includes an external assessment in its tab subtotal and the projected total', () => {
       // Regular tab (weight 50): Quiz id=100, max=10, Alice grade=8
@@ -1792,7 +1885,7 @@ describe('WeightedGradebookTable', () => {
       renderWeighted({
         categories: [
           makeCategory(1, 'Cat A'),
-          makeCategory(2, 'External Assessments'),
+          makeCategory(2, EXTERNAL_ASSESSMENTS),
         ],
         tabs: [makeTab(10, 'Tab 1', 1, 50), makeTab(200, 'Midterm', 2, 50)],
         assessments: [
@@ -1810,7 +1903,7 @@ describe('WeightedGradebookTable', () => {
       });
 
       // External Assessments category and its tab must appear in the header
-      expect(screen.getByText('External Assessments')).toBeInTheDocument();
+      expect(screen.getByText(EXTERNAL_ASSESSMENTS)).toBeInTheDocument();
       expect(screen.getByText('Midterm')).toBeInTheDocument();
 
       // External tab cell = 25 (integer); regular tab cell = 40; total = 65
@@ -2203,6 +2296,9 @@ describe('level contribution columns', () => {
       tabs: [makeTab(10, 'Tab 1', 1, 100)],
       capTotal: false,
       usingDefaultWeights: false,
+      loadedStudentIds: new Set([1]),
+      failedStudentIds: new Set<number>(),
+      onRequestGrades: jest.fn(),
     };
     const { rerender } = render(
       <WeightedGradebookTable
@@ -2239,6 +2335,9 @@ describe('level contribution columns', () => {
       tabs: [makeTab(10, 'Tab 1', 1, 100)],
       capTotal: false,
       usingDefaultWeights: false,
+      loadedStudentIds: new Set([1]),
+      failedStudentIds: new Set<number>(),
+      onRequestGrades: jest.fn(),
     };
     const { rerender } = render(
       <WeightedGradebookTable
@@ -2375,7 +2474,7 @@ describe('external assessment clamp warnings', () => {
   const externalSetup = (
     grade: number,
   ): Parameters<typeof renderWeighted>[0] => ({
-    categories: [makeCategory(1, 'External Assessments')],
+    categories: [makeCategory(1, EXTERNAL_ASSESSMENTS)],
     tabs: [makeTab(10, 'Midterm', 1, 100)],
     assessments: [makeExternal(100, 'Midterm', 10, 25)],
     students: [makeStudent(1, 'Alice')],
@@ -2426,7 +2525,7 @@ describe('external assessment clamp warnings', () => {
 
   it('does not clamp or warn when the bound toggle is off', () => {
     renderWeighted({
-      categories: [makeCategory(1, 'External Assessments')],
+      categories: [makeCategory(1, EXTERNAL_ASSESSMENTS)],
       tabs: [makeTab(10, 'Midterm', 1, 100)],
       assessments: [
         { ...makeExternal(100, 'Midterm', 10, 25), capAtMaximum: false },

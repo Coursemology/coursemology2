@@ -62,12 +62,14 @@ import type {
   SubmissionData,
   TabData,
 } from '../types';
+import useRequestGrades from '../useRequestGrades';
 
 import {
   buildAssessmentColumnId,
   parseAssessmentColumnId,
 } from './buildAssessmentColumnIds';
 import GradebookColumnTree from './GradebookColumnTree';
+import UnloadedGrade from './UnloadedGrade';
 
 const COL_WIDTHS = {
   name: 160,
@@ -86,6 +88,18 @@ export const EXTERNAL_ASSESSMENT_BACKGROUND = lighten(palette.info.main, 0.96);
 
 const getColWidth = (id: string): number =>
   COL_WIDTHS[id as keyof typeof COL_WIDTHS] ?? COL_WIDTHS.assessment;
+
+// Sorting by an internal assessment column needs every student's grades, which
+// load a page at a time. External grades (negative ids) arrive with the page.
+const sortNeedsAllGrades = (columnId: string): boolean => {
+  const assessmentId = parseAssessmentColumnId(columnId);
+  return assessmentId !== null && assessmentId > 0;
+};
+
+// A saved sort on such a column isn't restored, so no visit starts by loading
+// every student's grades.
+const isSortRestorable = (columnId: string): boolean =>
+  !sortNeedsAllGrades(columnId);
 
 const isLeftAligned = (id: string): boolean =>
   id === 'name' || id === 'email' || id === 'externalId';
@@ -491,6 +505,10 @@ interface GradebookRow {
   externalId: string | null;
   level: number;
   totalXp: number;
+  // False until this student's internal-assessment grades have loaded.
+  gradesLoaded: boolean;
+  // True when the request for this student's grades failed.
+  gradesFailed: boolean;
   grades: Partial<Record<number, number | null>>;
   submissionIds: Partial<Record<number, number>>;
 }
@@ -501,6 +519,12 @@ interface GradebookTableProps {
   assessments: AssessmentData[];
   students: StudentData[];
   submissions: SubmissionData[];
+  /** Students whose internal-assessment grades have loaded. */
+  loadedStudentIds: ReadonlySet<number>;
+  /** Students whose request for grades failed. */
+  failedStudentIds: ReadonlySet<number>;
+  /** Asks for these students' grades; loaded or pending ones are skipped. */
+  onRequestGrades: (studentIds: number[]) => void;
   courseTitle: string;
   courseId: number;
   gamificationEnabled: boolean;
@@ -515,6 +539,9 @@ const GradebookTable = ({
   assessments,
   students,
   submissions,
+  loadedStudentIds,
+  failedStudentIds,
+  onRequestGrades,
   courseTitle,
   courseId,
   gamificationEnabled,
@@ -556,11 +583,19 @@ const GradebookTable = ({
           externalId: student.externalId,
           level: student.level,
           totalXp: student.totalXp,
+          gradesLoaded: loadedStudentIds.has(student.id),
+          gradesFailed: failedStudentIds.has(student.id),
           grades,
           submissionIds,
         };
       }),
-    [students, assessments, submissionsByStudent],
+    [
+      students,
+      assessments,
+      submissionsByStudent,
+      loadedStudentIds,
+      failedStudentIds,
+    ],
   );
 
   const columns = useMemo<ColumnTemplate<GradebookRow>[]>(() => {
@@ -653,6 +688,8 @@ const GradebookTable = ({
               />
             );
           }
+          if (!row.gradesLoaded)
+            return <UnloadedGrade failed={row.gradesFailed} />;
           const grade = row.grades[asn.id];
           if (grade === undefined) return '—';
           if (grade === null) return '';
@@ -766,6 +803,7 @@ const GradebookTable = ({
         initially: { by: 'name', order: 'asc' },
         enableRemoval: false,
         resetOnHide: true,
+        restorable: isSortRestorable,
       },
       toolbar: { show: true, keepNative: true },
       csvDownload: {
@@ -783,6 +821,18 @@ const GradebookTable = ({
     (header?.headers ?? []).map(
       (h, i) => [h.id, header?.forEach(h, i).sorting] as const,
     ),
+  );
+
+  // The page on screen needs its students' grades. Sorting by an internal
+  // assessment column needs everyone's, or it would rank only the loaded rows.
+  const sortingNeedsAllGrades = [...sortByColId].some(
+    ([id, sort]) => sort?.sorted && sortNeedsAllGrades(id),
+  );
+  useRequestGrades(
+    sortingNeedsAllGrades
+      ? students.map((student) => student.id)
+      : body.rows.map((row) => row.original.studentId),
+    onRequestGrades,
   );
 
   const selectedCount = body.selectedCount ?? 0;
