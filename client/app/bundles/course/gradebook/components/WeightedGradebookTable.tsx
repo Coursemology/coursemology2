@@ -69,6 +69,7 @@ import {
   LEVEL_TAB_ID,
   levelOffenders,
 } from '../computeWeighted';
+import { GRADEBOOK_ROWS_PER_PAGE } from '../constants';
 import { parseFormula } from '../levelFormula';
 import { externalClamp } from '../outOfRange';
 import useExportWithGrades, {
@@ -929,11 +930,11 @@ const WeightedGradebookTable = ({
     getRowEqualityData: (row) => row,
     indexing: { rowSelectable: true },
     pagination: {
-      initialPageSize: DEFAULT_TABLE_ROWS_PER_PAGE,
+      initialPageSize: GRADEBOOK_ROWS_PER_PAGE,
       rowsPerPage: [
         DEFAULT_MINI_TABLE_ROWS_PER_PAGE,
         25,
-        50,
+        GRADEBOOK_ROWS_PER_PAGE,
         DEFAULT_TABLE_ROWS_PER_PAGE,
       ],
       showAllRows: true,
