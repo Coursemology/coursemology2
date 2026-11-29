@@ -5825,6 +5825,15 @@
   "course.gradebook.gradesFetchFailure": {
     "defaultMessage": "Failed to load some students' grades. Reload the page to try again."
   },
+  "course.gradebook.exportLoading": {
+    "defaultMessage": "Loading grades for the export…"
+  },
+  "course.gradebook.exportReady": {
+    "defaultMessage": "Grades loaded. Downloading the file."
+  },
+  "course.gradebook.exportFailure": {
+    "defaultMessage": "Some grades failed to load, so nothing was downloaded. Try exporting again."
+  },
   "course.gradebook.GradebookIndex.gradebook": {
     "defaultMessage": "Gradebook"
   },

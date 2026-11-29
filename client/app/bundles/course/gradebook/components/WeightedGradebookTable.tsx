@@ -71,6 +71,9 @@ import {
 } from '../computeWeighted';
 import { parseFormula } from '../levelFormula';
 import { externalClamp } from '../outOfRange';
+import useExportWithGrades, {
+  exportedStudentIds,
+} from '../useExportWithGrades';
 import useRequestGrades from '../useRequestGrades';
 
 import ProjectedTotalHint, {
@@ -295,6 +298,8 @@ interface Props {
   failedStudentIds: ReadonlySet<number>;
   /** Asks for these students' grades; loaded or pending ones are skipped. */
   onRequestGrades: (studentIds: number[]) => void;
+  /** Loads these students' grades for an export, retrying earlier failures. */
+  onLoadGradesForExport: (studentIds: number[]) => Promise<void>;
   canManageWeights: boolean;
   courseTitle: string;
   courseId: number;
@@ -352,6 +357,7 @@ const WeightedGradebookTable = ({
   loadedStudentIds,
   failedStudentIds,
   onRequestGrades,
+  onLoadGradesForExport,
   canManageWeights,
   courseTitle,
   courseId,
@@ -915,6 +921,7 @@ const WeightedGradebookTable = ({
     toolbar: toolbarProps,
     body,
     pagination,
+    handles,
   } = useTanStackTableBuilder<WeightedRow>({
     data: rows,
     columns,
@@ -966,6 +973,23 @@ const WeightedGradebookTable = ({
   const showLevelContributionCol =
     showLevelContribution && (visibility.levelContribution ?? true) === true;
   const showRawLevelCol = showRawLevel && (visibility.level ?? true) === true;
+
+  // Exported tab columns holding an internal assessment, and the total, need
+  // internal grades; external-only tabs and the identity columns don't.
+  const exportNeedsGrades =
+    tabs.some(
+      (tab, i) =>
+        tabHasInternalAssessment[i] && visibility[`tab-${tab.id}`] !== false,
+    ) ||
+    (anyTabHasInternalAssessment && visibility.total !== false);
+  const { exporting, startExport } = useExportWithGrades({
+    exportCsv: toolbar.onDirectExport,
+    studentIds: exportedStudentIds(handles.getRowSelectionState(), students),
+    needsGrades: exportNeedsGrades,
+    loadedStudentIds,
+    failedStudentIds,
+    onLoadGrades: onLoadGradesForExport,
+  });
 
   const allRowsSelected = body.allFilteredSelected ?? false;
   const someRowsSelected = body.someFilteredSelected ?? false;
@@ -1082,8 +1106,9 @@ const WeightedGradebookTable = ({
                   <span>
                     <Button
                       color="primary"
+                      disabled={exporting}
                       endIcon={<Download fontSize="small" />}
-                      onClick={toolbar.onDirectExport}
+                      onClick={startExport}
                       size="small"
                       variant="contained"
                     >

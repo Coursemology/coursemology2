@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { store as appStore } from 'store';
 import { render, screen, waitFor, within } from 'test-utils';
+import { downloadFile } from 'utilities/downloadFile';
 
 import CourseAPI from 'api/course';
-import toast from 'lib/hooks/toast';
+import toast, { loadingToast } from 'lib/hooks/toast';
 
 import GradebookTable, {
   EXTERNAL_ASSESSMENT_BACKGROUND,
@@ -18,10 +20,19 @@ import type {
 
 jest.mock('api/course');
 
+const mockLoadingToast = {
+  update: jest.fn(),
+  success: jest.fn(),
+  error: jest.fn(),
+  dismiss: jest.fn(),
+};
 jest.mock('lib/hooks/toast', () => ({
   __esModule: true,
   default: { error: jest.fn(), success: jest.fn() },
+  loadingToast: jest.fn(() => mockLoadingToast),
 }));
+
+jest.mock('utilities/downloadFile', () => ({ downloadFile: jest.fn() }));
 
 const categories: CategoryData[] = [{ id: 1, title: 'Cat A' }];
 const tabs: TabData[] = [{ id: 10, title: 'Tab 1', categoryId: 1 }];
@@ -114,6 +125,7 @@ const renderTable = ({
       failedStudentIds={new Set()}
       gamificationEnabled={gamificationEnabled}
       loadedStudentIds={allLoaded(students)}
+      onLoadGradesForExport={jest.fn()}
       onRequestGrades={jest.fn()}
       students={students}
       submissions={submissions}
@@ -166,6 +178,7 @@ describe('GradebookTable', () => {
         failedStudentIds={new Set()}
         gamificationEnabled
         loadedStudentIds={allLoaded(students)}
+        onLoadGradesForExport={jest.fn()}
         onRequestGrades={jest.fn()}
         students={students}
         submissions={submissions}
@@ -541,6 +554,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled
           loadedStudentIds={allLoaded(studs)}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={studs}
           submissions={[]}
@@ -605,6 +619,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled
           loadedStudentIds={allLoaded([students[1], students[0]])}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={[students[1], students[0]]}
           submissions={submissions}
@@ -667,6 +682,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled
           loadedStudentIds={allLoaded([students[1], students[0]])}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={[students[1], students[0]]} // Bob first in raw order
           submissions={submissions}
@@ -729,6 +745,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled
           loadedStudentIds={allLoaded([students[1], students[0]])}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={[students[1], students[0]]}
           submissions={submissions}
@@ -782,6 +799,7 @@ describe('GradebookTable', () => {
             failedStudentIds={new Set()}
             gamificationEnabled
             loadedStudentIds={allLoaded(studs)}
+            onLoadGradesForExport={jest.fn()}
             onRequestGrades={jest.fn()}
             students={studs}
             submissions={subs}
@@ -895,6 +913,7 @@ describe('GradebookTable', () => {
           failedStudentIds={failed}
           gamificationEnabled={false}
           loadedStudentIds={loaded}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={onRequestGrades}
           students={studs}
           submissions={subs}
@@ -1001,6 +1020,201 @@ describe('GradebookTable', () => {
     });
   });
 
+  // The export loads any missing grades first, and downloads only once every
+  // exported student's grades have loaded.
+  describe('export', () => {
+    const carol: StudentData = {
+      ...students[1],
+      id: 3,
+      name: 'Carol',
+      email: 'carol@example.com',
+    };
+    const roster = [...students, carol];
+    // The grades the server would return for each student.
+    const serverGrades: Record<number, SubmissionData[]> = {
+      1: [{ submissionId: 1, studentId: 1, assessmentId: 100, grade: 8 }],
+      2: [{ submissionId: 2, studentId: 2, assessmentId: 100, grade: 6 }],
+      3: [{ submissionId: 3, studentId: 3, assessmentId: 100, grade: 4 }],
+    };
+
+    // Plays the page's part: loading grades updates the loaded and failed sets
+    // the table receives, as the store would.
+    const ExportHarness = ({
+      initiallyLoaded,
+      initiallyFailed = [],
+      onLoad,
+    }: {
+      initiallyLoaded: number[];
+      initiallyFailed?: number[];
+      onLoad: (studentIds: number[]) => Promise<void>;
+    }): JSX.Element => {
+      const [loaded, setLoaded] = useState(new Set(initiallyLoaded));
+      const [failed, setFailed] = useState(new Set(initiallyFailed));
+      const loadGrades = (ids: number[]): Promise<void> => {
+        const outcome = onLoad(ids);
+        return outcome.then(
+          () => {
+            setLoaded((prev) => new Set([...prev, ...ids]));
+            setFailed(
+              (prev) => new Set([...prev].filter((id) => !ids.includes(id))),
+            );
+          },
+          (error) => {
+            setFailed((prev) => new Set([...prev, ...ids]));
+            throw error;
+          },
+        );
+      };
+      return (
+        <GradebookTable
+          assessments={assessments}
+          categories={categories}
+          courseId={1}
+          courseTitle="Test Course"
+          failedStudentIds={failed}
+          gamificationEnabled={false}
+          loadedStudentIds={loaded}
+          onLoadGradesForExport={loadGrades}
+          onRequestGrades={jest.fn()}
+          students={roster}
+          submissions={[...loaded].flatMap((id) => serverGrades[id])}
+          tabs={tabs}
+          weightedViewEnabled={false}
+        />
+      );
+    };
+
+    const renderExport = (props: Parameters<typeof ExportHarness>[0]): void => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ name: true, 'asn-100': true }),
+      );
+      render(<ExportHarness {...props} />, { state: userState });
+    };
+
+    const rowOf = (name: string): HTMLElement =>
+      screen.getByText(name).closest('tr')!;
+
+    const downloadedCsv = (): string =>
+      jest.mocked(downloadFile).mock.calls.at(-1)![1] as string;
+
+    beforeEach(() => {
+      jest.mocked(downloadFile).mockClear();
+      jest.mocked(loadingToast).mockClear();
+      Object.values(mockLoadingToast).forEach((fn) => fn.mockClear());
+    });
+
+    it('loads the missing grades, then downloads a CSV that includes them', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => Promise.resolve());
+      renderExport({ initiallyLoaded: [1], onLoad });
+      await screen.findByText('Alice');
+
+      await user.click(
+        screen.getByRole('button', { name: /export all rows/i }),
+      );
+
+      expect(onLoad).toHaveBeenCalledWith([2, 3]);
+      expect(loadingToast).toHaveBeenCalledWith(
+        'Loading grades for the export…',
+      );
+      await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
+      expect(downloadedCsv()).toContain('Bob,6');
+      expect(downloadedCsv()).toContain('Carol,4');
+      expect(mockLoadingToast.success).toHaveBeenCalledWith(
+        'Grades loaded. Downloading the file.',
+      );
+    });
+
+    it('retries students whose earlier request failed, replacing their error icons with grades', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => Promise.resolve());
+      renderExport({ initiallyLoaded: [1, 3], initiallyFailed: [2], onLoad });
+      await screen.findByText('Bob');
+      expect(
+        within(rowOf('Bob')).getByLabelText(/failed to load/i),
+      ).toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole('button', { name: /export all rows/i }),
+      );
+
+      expect(onLoad).toHaveBeenCalledWith([2]);
+      await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
+      expect(within(rowOf('Bob')).getByText('6')).toBeInTheDocument();
+      expect(downloadedCsv()).toContain('Bob,6');
+    });
+
+    it('downloads nothing and shows an error when loading fails', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => Promise.reject(new Error('boom')));
+      renderExport({ initiallyLoaded: [1, 3], onLoad });
+      await screen.findByText('Bob');
+
+      await user.click(
+        screen.getByRole('button', { name: /export all rows/i }),
+      );
+
+      await waitFor(() =>
+        expect(mockLoadingToast.error).toHaveBeenCalledWith(
+          'Some grades failed to load, so nothing was downloaded. Try exporting again.',
+        ),
+      );
+      expect(downloadFile).not.toHaveBeenCalled();
+      expect(
+        within(rowOf('Bob')).getByLabelText(/failed to load/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /export all rows/i }),
+      ).toBeEnabled();
+    });
+
+    it('loads only the selected students for a partial export', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => Promise.resolve());
+      renderExport({ initiallyLoaded: [1], onLoad });
+      await screen.findByText('Bob');
+
+      await user.click(within(rowOf('Bob')).getByRole('checkbox'));
+      await user.click(screen.getByRole('button', { name: /export 1 row/i }));
+
+      expect(onLoad).toHaveBeenCalledWith([2]);
+      await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
+      expect(downloadedCsv()).toContain('Bob,6');
+      expect(downloadedCsv()).not.toContain('Carol');
+    });
+
+    it('downloads straight away when every exported student has loaded', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => Promise.resolve());
+      renderExport({ initiallyLoaded: [1, 2, 3], onLoad });
+      await screen.findByText('Alice');
+
+      await user.click(
+        screen.getByRole('button', { name: /export all rows/i }),
+      );
+
+      expect(downloadFile).toHaveBeenCalledTimes(1);
+      expect(onLoad).not.toHaveBeenCalled();
+      expect(loadingToast).not.toHaveBeenCalled();
+    });
+
+    it('disables the export button while grades load', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => new Promise<void>(() => {}));
+      renderExport({ initiallyLoaded: [1], onLoad });
+      await screen.findByText('Alice');
+
+      await user.click(
+        screen.getByRole('button', { name: /export all rows/i }),
+      );
+
+      expect(
+        screen.getByRole('button', { name: /export all rows/i }),
+      ).toBeDisabled();
+    });
+  });
+
   describe('assessment grade cell rendering', () => {
     const renderGradeCells = (subs: SubmissionData[]): void => {
       localStorage.setItem(
@@ -1016,6 +1230,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled={false}
           loadedStudentIds={allLoaded(students)}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={students}
           submissions={subs}
@@ -1101,6 +1316,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled={false}
           loadedStudentIds={allLoaded(students)}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={students}
           submissions={[{ studentId: 1, assessmentId: -5, grade: 30 }]}
@@ -1343,6 +1559,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled={false}
           loadedStudentIds={allLoaded(students)}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={students}
           submissions={[{ studentId: 1, assessmentId: -5, grade }]}
@@ -1428,6 +1645,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled={false}
           loadedStudentIds={allLoaded(aliceStudent)}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={aliceStudent}
           submissions={subs}
@@ -1580,6 +1798,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled
           loadedStudentIds={allLoaded(makeStudents(101))}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={makeStudents(101)}
           submissions={[]}
@@ -1635,6 +1854,7 @@ describe('GradebookTable', () => {
           failedStudentIds={new Set()}
           gamificationEnabled={false}
           loadedStudentIds={allLoaded(students)}
+          onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
           students={students}
           submissions={submissions}

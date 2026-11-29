@@ -62,6 +62,9 @@ import type {
   SubmissionData,
   TabData,
 } from '../types';
+import useExportWithGrades, {
+  exportedStudentIds,
+} from '../useExportWithGrades';
 import useRequestGrades from '../useRequestGrades';
 
 import {
@@ -89,9 +92,10 @@ export const EXTERNAL_ASSESSMENT_BACKGROUND = lighten(palette.info.main, 0.96);
 const getColWidth = (id: string): number =>
   COL_WIDTHS[id as keyof typeof COL_WIDTHS] ?? COL_WIDTHS.assessment;
 
-// Sorting by an internal assessment column needs every student's grades, which
-// load a page at a time. External grades (negative ids) arrive with the page.
-const sortNeedsAllGrades = (columnId: string): boolean => {
+// Internal assessment grades load a page of students at a time; external
+// grades (negative ids) arrive with the page. Sorting or exporting such a column
+// needs its grades for every student involved.
+const isInternalAssessmentColumn = (columnId: string): boolean => {
   const assessmentId = parseAssessmentColumnId(columnId);
   return assessmentId !== null && assessmentId > 0;
 };
@@ -99,7 +103,7 @@ const sortNeedsAllGrades = (columnId: string): boolean => {
 // A saved sort on such a column isn't restored, so no visit starts by loading
 // every student's grades.
 const isSortRestorable = (columnId: string): boolean =>
-  !sortNeedsAllGrades(columnId);
+  !isInternalAssessmentColumn(columnId);
 
 const isLeftAligned = (id: string): boolean =>
   id === 'name' || id === 'email' || id === 'externalId';
@@ -525,6 +529,8 @@ interface GradebookTableProps {
   failedStudentIds: ReadonlySet<number>;
   /** Asks for these students' grades; loaded or pending ones are skipped. */
   onRequestGrades: (studentIds: number[]) => void;
+  /** Loads these students' grades for an export, retrying earlier failures. */
+  onLoadGradesForExport: (studentIds: number[]) => Promise<void>;
   courseTitle: string;
   courseId: number;
   gamificationEnabled: boolean;
@@ -542,6 +548,7 @@ const GradebookTable = ({
   loadedStudentIds,
   failedStudentIds,
   onRequestGrades,
+  onLoadGradesForExport,
   courseTitle,
   courseId,
   gamificationEnabled,
@@ -781,7 +788,7 @@ const GradebookTable = ({
     ],
   );
 
-  const { toolbar, body, pagination, header } =
+  const { toolbar, body, pagination, header, handles } =
     useTanStackTableBuilder<GradebookRow>({
       data: rows,
       columns,
@@ -826,7 +833,7 @@ const GradebookTable = ({
   // The page on screen needs its students' grades. Sorting by an internal
   // assessment column needs everyone's, or it would rank only the loaded rows.
   const sortingNeedsAllGrades = [...sortByColId].some(
-    ([id, sort]) => sort?.sorted && sortNeedsAllGrades(id),
+    ([id, sort]) => sort?.sorted && isInternalAssessmentColumn(id),
   );
   useRequestGrades(
     sortingNeedsAllGrades
@@ -836,6 +843,15 @@ const GradebookTable = ({
   );
 
   const selectedCount = body.selectedCount ?? 0;
+
+  const { exporting, startExport } = useExportWithGrades({
+    exportCsv: toolbar?.onDirectExport,
+    studentIds: exportedStudentIds(handles.getRowSelectionState(), students),
+    needsGrades: visibleCols.some((c) => isInternalAssessmentColumn(colKey(c))),
+    loadedStudentIds,
+    failedStudentIds,
+    onLoadGrades: onLoadGradesForExport,
+  });
 
   const directExportLabel = useMemo((): string => {
     const isPartialSelection = selectedCount > 0 && selectedCount < rows.length;
@@ -853,9 +869,12 @@ const GradebookTable = ({
               cloneElement(toolbarAction, { key: 'toolbar-action' }),
             ]
           : toolbar.buttons,
+        onDirectExport:
+          toolbar.onDirectExport && (async (): Promise<void> => startExport()),
         ...(toolbar.columnPicker && {
           columnPicker: {
             ...toolbar.columnPicker,
+            directExportDisabled: exporting,
             directExportLabel,
             directExportTooltip:
               selectedCount === 0

@@ -21,10 +21,11 @@ const fetchGradebook = (): Operation => async (dispatch) => {
 
 // Loads internal grades for the given students, skipping any already loaded or
 // on their way, so callers can ask for every student they show. Students whose
-// last request failed are skipped too: they show an error instead of retrying
-// on every page change. On failure the students are marked failed.
+// last request failed are skipped too, so they show an error instead of
+// retrying on every page change; `retryFailed` (the export) includes them. On
+// failure the students are marked failed.
 export const fetchStudentGrades =
-  (studentIds: number[]): Operation =>
+  (studentIds: number[], { retryFailed = false } = {}): Operation =>
   async (dispatch, getState) => {
     const { gradesByStudent, pendingStudentIds, failedStudentIds } =
       getState().gradebook;
@@ -32,7 +33,7 @@ export const fetchStudentGrades =
       (id) =>
         !(id in gradesByStudent) &&
         !pendingStudentIds[id] &&
-        !failedStudentIds[id],
+        (retryFailed || !failedStudentIds[id]),
     );
     if (missing.length === 0) return;
 

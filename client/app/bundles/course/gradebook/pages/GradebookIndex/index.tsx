@@ -111,6 +111,14 @@ const GradebookIndex: FC = () => {
     [dispatch, t],
   );
 
+  // An export retries students whose earlier request failed. The tables report
+  // its outcome themselves, so failures aren't toasted here.
+  const loadGradesForExport = useCallback(
+    (studentIds: number[]): Promise<void> =>
+      dispatch(fetchStudentGrades(studentIds, { retryFailed: true })),
+    [dispatch],
+  );
+
   const rangeSummary = useMemo(
     () => outOfRangeSummary(assessments, submissions),
     [assessments, submissions],
@@ -179,6 +187,7 @@ const GradebookIndex: FC = () => {
         gamificationEnabled={gamificationEnabled}
         levelContribution={levelContribution}
         loadedStudentIds={loadedStudentIds}
+        onLoadGradesForExport={loadGradesForExport}
         onRequestGrades={requestGrades}
         students={students}
         submissions={submissions}
@@ -197,6 +206,7 @@ const GradebookIndex: FC = () => {
         failedStudentIds={failedStudentIds}
         gamificationEnabled={gamificationEnabled}
         loadedStudentIds={loadedStudentIds}
+        onLoadGradesForExport={loadGradesForExport}
         onRequestGrades={requestGrades}
         students={students}
         submissions={submissions}
