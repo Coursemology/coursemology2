@@ -7,6 +7,7 @@ import TestApp from 'utilities/TestApp';
 
 import WeightedGradebookTable from '../components/WeightedGradebookTable';
 import { LEVEL_ASSESSMENT_ID, LEVEL_TAB_ID } from '../computeWeighted';
+import { GRADEBOOK_ROWS_PER_PAGE } from '../constants';
 import type {
   AssessmentData,
   CategoryData,
@@ -664,7 +665,9 @@ describe('WeightedGradebookTable', () => {
       makeStudent(i + 1, `Student ${i + 1}`),
     );
     renderWeighted({ students: manyStudents });
-    expect(screen.getByText('1-100 / 101')).toBeInTheDocument();
+    expect(
+      screen.getByText(`1-${GRADEBOOK_ROWS_PER_PAGE} / 101`),
+    ).toBeInTheDocument();
   });
 
   // 16. Row selection checkboxes are rendered for each student

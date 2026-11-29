@@ -1,6 +1,7 @@
 import {
   cloneElement,
   forwardRef,
+  memo,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -32,7 +33,8 @@ import {
   Tooltip,
 } from '@mui/material';
 import { lighten } from '@mui/material/styles';
-import { flexRender } from '@tanstack/react-table';
+import { flexRender, type Row } from '@tanstack/react-table';
+import equal from 'fast-deep-equal';
 import palette from 'theme/palette';
 
 import Link from 'lib/components/core/Link';
@@ -53,7 +55,7 @@ import toast from 'lib/hooks/toast';
 import useTranslation from 'lib/hooks/useTranslation';
 import tableTranslations from 'lib/translations/table';
 
-import { GAMIFICATION_COL_IDS } from '../constants';
+import { GAMIFICATION_COL_IDS, GRADEBOOK_ROWS_PER_PAGE } from '../constants';
 import { setExternalGrade } from '../operations';
 import type {
   AssessmentData,
@@ -517,6 +519,112 @@ interface GradebookRow {
   submissionIds: Partial<Record<number, number>>;
 }
 
+interface GradebookBodyRowProps {
+  row: Row<GradebookRow>;
+  className: string;
+  selected: boolean;
+  isFirst: boolean;
+  // Changes whenever the visible columns or their definitions change.
+  visibleColumnIds: ReadonlySet<string>;
+  externalAssessmentColumnIds: ReadonlySet<string>;
+}
+
+// One body row. Memoised like the table library's MuiTableRow, so selecting a
+// row, changing page or loading another page's grades re-renders only the rows
+// that changed, not every cell on the page.
+const GradebookBodyRow = memo(
+  ({
+    row,
+    className,
+    selected,
+    isFirst,
+    visibleColumnIds,
+    externalAssessmentColumnIds,
+  }: GradebookBodyRowProps): JSX.Element => (
+    <TableRow className={className}>
+      <TableCell
+        sx={(theme) => ({
+          position: 'sticky',
+          left: 0,
+          zIndex: 1,
+          bgcolor: 'background.paper',
+          width: CHECKBOX_WIDTH,
+          minWidth: CHECKBOX_WIDTH,
+          maxWidth: CHECKBOX_WIDTH,
+          px: 0,
+          textAlign: 'center',
+          // Sticky cells composite on their own layer, so this cell's
+          // `borderBottom` gets covered by the next row's opaque sticky
+          // background (Blink) — dropping the separator. Draw it as the lower
+          // row's `borderTop` instead; that border is owned by the row's own
+          // layer and always paints. Row 0's top edge is already the header
+          // cell's (higher z-index) bottom border.
+          borderBottom: 'none',
+          borderTop: isFirst ? undefined : gridLine(theme),
+        })}
+      >
+        <Checkbox
+          checked={selected}
+          onChange={row.getToggleSelectedHandler()}
+          size="small"
+        />
+      </TableCell>
+      {row
+        .getAllCells()
+        .filter((cell) => visibleColumnIds.has(cell.column.id))
+        .map((cell) => {
+          const isExternalCol = externalAssessmentColumnIds.has(cell.column.id);
+          // Sticky cover for the frozen `name` column, mirroring the checkbox
+          // cell above. Declared as a directly-typed const so the callback is
+          // contextually typed (a ternary in the `sx` prop would strip that
+          // context).
+          const nameCellSx: SxProps<Theme> = (theme) => ({
+            position: 'sticky',
+            left: CHECKBOX_WIDTH,
+            zIndex: 1,
+            bgcolor: 'background.paper',
+            // Same sticky-layer cover as the checkbox column: draw the
+            // separator as the lower row's `borderTop`, not a covered
+            // `borderBottom`.
+            borderBottom: 'none',
+            borderTop: isFirst ? undefined : gridLine(theme),
+            // Continue the frozen region's right edge down the data rows. `&&`
+            // (0,2,0) beats the table's `& td` border rule (0,1,1).
+            '&&': {
+              borderRight: seamLine(theme),
+            },
+          });
+          let cellSx: SxProps<Theme> | undefined;
+          if (cell.column.id === 'name') cellSx = nameCellSx;
+          else if (isExternalCol)
+            // bgcolor is the faint external-column tint.
+            cellSx = {
+              bgcolor: EXTERNAL_ASSESSMENT_BACKGROUND,
+            };
+          return (
+            <TableCell
+              key={cell.id}
+              align={isLeftAligned(cell.column.id) ? 'left' : 'right'}
+              sx={cellSx}
+            >
+              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+            </TableCell>
+          );
+        })}
+    </TableRow>
+  ),
+  // Rows are rebuilt whenever any student's grades change, so compare the
+  // row's data by value; the row object itself may be new but equal.
+  (prev, next) =>
+    prev.selected === next.selected &&
+    prev.isFirst === next.isFirst &&
+    prev.className === next.className &&
+    prev.visibleColumnIds === next.visibleColumnIds &&
+    prev.externalAssessmentColumnIds === next.externalAssessmentColumnIds &&
+    equal(prev.row.original, next.row.original),
+);
+GradebookBodyRow.displayName = 'GradebookBodyRow';
+
 interface GradebookTableProps {
   categories: CategoryData[];
   tabs: TabData[];
@@ -796,11 +904,11 @@ const GradebookTable = ({
       getRowEqualityData: (row) => row,
       indexing: { rowSelectable: true },
       pagination: {
-        initialPageSize: DEFAULT_TABLE_ROWS_PER_PAGE,
+        initialPageSize: GRADEBOOK_ROWS_PER_PAGE,
         rowsPerPage: [
           DEFAULT_MINI_TABLE_ROWS_PER_PAGE,
           25,
-          50,
+          GRADEBOOK_ROWS_PER_PAGE,
           DEFAULT_TABLE_ROWS_PER_PAGE,
         ],
         showAllRows: true,
@@ -820,9 +928,17 @@ const GradebookTable = ({
       columnPicker,
     });
 
-  const visibility = toolbar?.getColumnVisibility?.() ?? {};
-  const isColVisible = (id: string): boolean => visibility[id] ?? true;
-  const visibleCols = columns.filter((c) => isColVisible(colKey(c)));
+  // Memoised: header labels re-measure their text whenever this changes, so a
+  // new array on every render would re-measure every header on every click.
+  const visibility = toolbar?.getColumnVisibility?.();
+  const visibleCols = useMemo(
+    () => columns.filter((c) => visibility?.[colKey(c)] ?? true),
+    [columns, visibility],
+  );
+  const visibleColumnIds = useMemo(
+    () => new Set(visibleCols.map((c) => colKey(c))),
+    [visibleCols],
+  );
 
   const sortByColId = new Map(
     (header?.headers ?? []).map(
@@ -1191,89 +1307,15 @@ const GradebookTable = ({
                 {body.rows.map((row, idx) => {
                   const rowProps = body.forEachRow(row, idx);
                   return (
-                    <TableRow
+                    <GradebookBodyRow
                       key={rowProps.id}
                       className={rowProps.className ?? ''}
-                    >
-                      <TableCell
-                        sx={(theme) => ({
-                          position: 'sticky',
-                          left: 0,
-                          zIndex: 1,
-                          bgcolor: 'background.paper',
-                          width: CHECKBOX_WIDTH,
-                          minWidth: CHECKBOX_WIDTH,
-                          maxWidth: CHECKBOX_WIDTH,
-                          px: 0,
-                          textAlign: 'center',
-                          // Sticky cells composite on their own layer, so this
-                          // cell's `borderBottom` gets covered by the next row's
-                          // opaque sticky background (Blink) — dropping the
-                          // separator. Draw it as the lower row's `borderTop`
-                          // instead; that border is owned by the row's own
-                          // layer and always paints. Row 0's top edge is already
-                          // the header cell's (higher z-index) bottom border.
-                          borderBottom: 'none',
-                          borderTop: idx === 0 ? undefined : gridLine(theme),
-                        })}
-                      >
-                        <Checkbox
-                          checked={row.getIsSelected()}
-                          onChange={row.getToggleSelectedHandler()}
-                          size="small"
-                        />
-                      </TableCell>
-                      {row
-                        .getVisibleCells()
-                        .filter((cell) => cell.column.id !== 'rowSelector')
-                        .map((cell) => {
-                          const isExternalCol = externalAssessmentColumnIds.has(
-                            cell.column.id,
-                          );
-                          // Sticky cover for the frozen `name` column, mirroring
-                          // the checkbox cell above. Declared as a directly-typed
-                          // const so the callback is contextually typed (a ternary
-                          // in the `sx` prop would strip that context).
-                          const nameCellSx: SxProps<Theme> = (theme) => ({
-                            position: 'sticky',
-                            left: CHECKBOX_WIDTH,
-                            zIndex: 1,
-                            bgcolor: 'background.paper',
-                            // Same sticky-layer cover as the checkbox column: draw
-                            // the separator as the lower row's `borderTop`, not a
-                            // covered `borderBottom`.
-                            borderBottom: 'none',
-                            borderTop: idx === 0 ? undefined : gridLine(theme),
-                            // Continue the frozen region's right edge down the data
-                            // rows. `&&` (0,2,0) beats the table's `& td` border
-                            // rule (0,1,1).
-                            '&&': {
-                              borderRight: seamLine(theme),
-                            },
-                          });
-                          let cellSx: SxProps<Theme> | undefined;
-                          if (cell.column.id === 'name') cellSx = nameCellSx;
-                          else if (isExternalCol)
-                            // bgcolor is the faint external-column tint.
-                            cellSx = {
-                              bgcolor: EXTERNAL_ASSESSMENT_BACKGROUND,
-                            };
-                          return (
-                            <TableCell
-                              key={cell.id}
-                              align={
-                                isLeftAligned(cell.column.id) ? 'left' : 'right'
-                              }
-                              sx={cellSx}
-                            >
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext(),
-                              )}
-                            </TableCell>
-                          );
-                        })}
-                    </TableRow>
+                      externalAssessmentColumnIds={externalAssessmentColumnIds}
+                      isFirst={idx === 0}
+                      row={row}
+                      selected={row.getIsSelected()}
+                      visibleColumnIds={visibleColumnIds}
+                    />
                   );
                 })}
               </TableBody>

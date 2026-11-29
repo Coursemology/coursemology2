@@ -1,7 +1,6 @@
 import ErrorOutline from '@mui/icons-material/ErrorOutline';
-import { Tooltip } from '@mui/material';
+import { CircularProgress, Tooltip } from '@mui/material';
 
-import LoadingIndicator from 'lib/components/core/LoadingIndicator';
 import useTranslation from 'lib/hooks/useTranslation';
 
 import translations from '../translations';
@@ -14,7 +13,11 @@ const LOADING_INDICATOR_SIZE = 16;
 const UnloadedGrade = ({ failed }: { failed: boolean }): JSX.Element => {
   const { t } = useTranslation();
 
-  if (!failed) return <LoadingIndicator bare size={LOADING_INDICATOR_SIZE} />;
+  // A page can show thousands of these at once. `disableShrink` leaves only the
+  // rotation, which the browser animates off the main thread; the default
+  // growing arc is restyled and repainted on it every frame.
+  if (!failed)
+    return <CircularProgress disableShrink size={LOADING_INDICATOR_SIZE} />;
 
   const message = t(translations.gradesFetchFailure);
   return (

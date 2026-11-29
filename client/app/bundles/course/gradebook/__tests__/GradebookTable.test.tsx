@@ -10,6 +10,7 @@ import toast, { loadingToast } from 'lib/hooks/toast';
 import GradebookTable, {
   EXTERNAL_ASSESSMENT_BACKGROUND,
 } from '../components/GradebookTable';
+import { GRADEBOOK_ROWS_PER_PAGE } from '../constants';
 import type {
   AssessmentData,
   CategoryData,
@@ -971,8 +972,8 @@ describe('GradebookTable', () => {
       await screen.findByText('Student 1');
       await waitFor(() => expect(onRequestGrades).toHaveBeenCalled());
       const requested = onRequestGrades.mock.calls.at(-1)![0] as number[];
-      expect(requested).toHaveLength(100);
-      expect(new Set(requested).size).toBe(100);
+      expect(requested).toHaveLength(GRADEBOOK_ROWS_PER_PAGE);
+      expect(new Set(requested).size).toBe(GRADEBOOK_ROWS_PER_PAGE);
     });
 
     it('asks for every student when sorting by an internal assessment column', async () => {
@@ -1778,6 +1779,8 @@ describe('GradebookTable', () => {
   });
 
   describe('cross-page selection', () => {
+    const STUDENT_COUNT = GRADEBOOK_ROWS_PER_PAGE + 1;
+
     it('export label reflects selection count across pages', async () => {
       const user = userEvent.setup();
       localStorage.setItem(
@@ -1797,10 +1800,10 @@ describe('GradebookTable', () => {
           courseTitle="Test Course"
           failedStudentIds={new Set()}
           gamificationEnabled
-          loadedStudentIds={allLoaded(makeStudents(101))}
+          loadedStudentIds={allLoaded(makeStudents(STUDENT_COUNT))}
           onLoadGradesForExport={jest.fn()}
           onRequestGrades={jest.fn()}
-          students={makeStudents(101)}
+          students={makeStudents(STUDENT_COUNT)}
           submissions={[]}
           tabs={tabs}
           weightedViewEnabled={false}
@@ -1816,13 +1819,15 @@ describe('GradebookTable', () => {
         ).toBeInTheDocument(),
       );
 
-      // Default page size is DEFAULT_TABLE_ROWS_PER_PAGE (100), so 101 students
-      // span two pages: Student 1 is on page 1, Student 101 alone on page 2.
+      // One student more than a page: Student 1 is on page 1, the last
+      // student alone on page 2.
       await user.click(
         screen.getByRole('button', { name: /go to next page/i }),
       );
       await waitFor(() =>
-        expect(screen.getByText('Student 101')).toBeInTheDocument(),
+        expect(
+          screen.getByText(`Student ${STUDENT_COUNT}`),
+        ).toBeInTheDocument(),
       );
       expect(screen.queryByText('Student 1')).not.toBeInTheDocument();
 
