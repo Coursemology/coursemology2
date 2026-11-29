@@ -97,6 +97,7 @@ const MuiTableToolbar = (props: ToolbarProps): JSX.Element | null => {
             <span className="shrink-0">
               <Button
                 color="primary"
+                disabled={props.columnPicker.directExportDisabled}
                 endIcon={<Download />}
                 onClick={props.onDirectExport}
                 variant="contained"

@@ -5801,6 +5801,15 @@
   "course.gradebook.gradesFetchFailure": {
     "defaultMessage": "部分学生的成绩加载失败。请刷新页面重试。"
   },
+  "course.gradebook.exportLoading": {
+    "defaultMessage": "正在加载导出所需的成绩…"
+  },
+  "course.gradebook.exportReady": {
+    "defaultMessage": "成绩已加载，正在下载文件。"
+  },
+  "course.gradebook.exportFailure": {
+    "defaultMessage": "部分成绩加载失败，因此未下载任何文件。请重新导出。"
+  },
   "course.gradebook.GradebookIndex.gradebook": {
     "defaultMessage": "成绩册"
   },

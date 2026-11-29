@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { store as appStore } from 'store';
 import { render, screen, waitFor, within } from 'test-utils';
+import { downloadFile } from 'utilities/downloadFile';
 import TestApp from 'utilities/TestApp';
 
 import WeightedGradebookTable from '../components/WeightedGradebookTable';
@@ -16,6 +18,8 @@ import type {
 // Render synchronously without the real provider's locale-loading spinner
 // (uses the manual mock at lib/components/wrappers/__mocks__/I18nProvider).
 jest.mock('lib/components/wrappers/I18nProvider');
+
+jest.mock('utilities/downloadFile', () => ({ downloadFile: jest.fn() }));
 
 const USER_ID = 42;
 const WEIGHTED_STORAGE_KEY = `${USER_ID}:gradebook_weighted_columns_1`;
@@ -104,6 +108,7 @@ interface RenderWeightedOptions {
   loadedStudentIds?: ReadonlySet<number>;
   failedStudentIds?: ReadonlySet<number>;
   onRequestGrades?: (studentIds: number[]) => void;
+  onLoadGradesForExport?: (studentIds: number[]) => Promise<void>;
   toolbarAction?: JSX.Element;
 }
 
@@ -132,6 +137,7 @@ const renderWeighted = (
       loadedStudentIds={
         opts.loadedStudentIds ?? new Set(students.map((s) => s.id))
       }
+      onLoadGradesForExport={opts.onLoadGradesForExport ?? jest.fn()}
       onRequestGrades={opts.onRequestGrades ?? jest.fn()}
       students={students}
       submissions={submissions}
@@ -1875,6 +1881,64 @@ describe('WeightedGradebookTable', () => {
     });
   });
 
+  // The export loads any missing grades first, and downloads only once every
+  // exported student's grades have loaded.
+  describe('export', () => {
+    // Plays the page's part: loading grades updates the loaded set, as the
+    // store would. Bob's quiz grade (5/10) arrives with his grades.
+    const ExportHarness = ({
+      onLoad,
+    }: {
+      onLoad: (studentIds: number[]) => Promise<void>;
+    }): JSX.Element => {
+      const [loaded, setLoaded] = useState<ReadonlySet<number>>(new Set([1]));
+      return (
+        <WeightedGradebookTable
+          assessments={[makeAssessment(100, 'Quiz 1', 10, 10)]}
+          canManageWeights
+          capTotal={false}
+          categories={[makeCategory(1, 'Cat A')]}
+          courseId={1}
+          courseMaxLevel={0}
+          courseTitle="Test Course"
+          failedStudentIds={new Set()}
+          gamificationEnabled={false}
+          levelContribution={defaultLevelContribution}
+          loadedStudentIds={loaded}
+          onLoadGradesForExport={(ids): Promise<void> =>
+            onLoad(ids).then(() => setLoaded(new Set([...loaded, ...ids])))
+          }
+          onRequestGrades={jest.fn()}
+          students={[makeStudent(1, 'Alice'), makeStudent(2, 'Bob')]}
+          submissions={[
+            makeSub(1, 100, 8),
+            ...(loaded.has(2) ? [makeSub(2, 100, 5)] : []),
+          ]}
+          tabs={[makeTab(10, 'Tab 1', 1, 100)]}
+          usingDefaultWeights={false}
+        />
+      );
+    };
+
+    beforeEach(() => jest.mocked(downloadFile).mockClear());
+
+    it('loads the missing grades, then downloads a CSV with the totals they give', async () => {
+      const user = userEvent.setup();
+      const onLoad = jest.fn(() => Promise.resolve());
+      render(<ExportHarness onLoad={onLoad} />, { state: userState });
+
+      await user.click(
+        screen.getByRole('button', { name: /export all rows/i }),
+      );
+
+      expect(onLoad).toHaveBeenCalledWith([2]);
+      await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
+      // Bob: 5/10 of a 100-weight tab = 50, in both the tab and the total.
+      const csv = jest.mocked(downloadFile).mock.calls[0][1] as string;
+      expect(csv).toContain('Bob,50.00,50.00');
+    });
+  });
+
   describe('external assessment regression', () => {
     it('includes an external assessment in its tab subtotal and the projected total', () => {
       // Regular tab (weight 50): Quiz id=100, max=10, Alice grade=8
@@ -2298,6 +2362,7 @@ describe('level contribution columns', () => {
       usingDefaultWeights: false,
       loadedStudentIds: new Set([1]),
       failedStudentIds: new Set<number>(),
+      onLoadGradesForExport: jest.fn(),
       onRequestGrades: jest.fn(),
     };
     const { rerender } = render(
@@ -2337,6 +2402,7 @@ describe('level contribution columns', () => {
       usingDefaultWeights: false,
       loadedStudentIds: new Set([1]),
       failedStudentIds: new Set<number>(),
+      onLoadGradesForExport: jest.fn(),
       onRequestGrades: jest.fn(),
     };
     const { rerender } = render(

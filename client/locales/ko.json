@@ -5807,6 +5807,15 @@
   "course.gradebook.gradesFetchFailure": {
     "defaultMessage": "일부 학생의 성적을 불러오지 못했습니다. 페이지를 새로고침하여 다시 시도하세요."
   },
+  "course.gradebook.exportLoading": {
+    "defaultMessage": "내보내기용 성적을 불러오는 중…"
+  },
+  "course.gradebook.exportReady": {
+    "defaultMessage": "성적을 불러왔습니다. 파일을 다운로드합니다."
+  },
+  "course.gradebook.exportFailure": {
+    "defaultMessage": "일부 성적을 불러오지 못해 파일을 다운로드하지 않았습니다. 다시 내보내 주세요."
+  },
   "course.gradebook.GradebookIndex.gradebook": {
     "defaultMessage": "성적부"
   },

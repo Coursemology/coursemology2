@@ -23,6 +23,12 @@ jest.mock('../../container/CourseLoader', () => ({
 jest.mock('lib/hooks/toast', () => ({
   __esModule: true,
   default: { error: jest.fn(), success: jest.fn() },
+  loadingToast: jest.fn(() => ({
+    update: jest.fn(),
+    success: jest.fn(),
+    error: jest.fn(),
+    dismiss: jest.fn(),
+  })),
 }));
 
 jest.mock('../operations', () => ({
@@ -316,6 +322,14 @@ describe('GradebookIndex', () => {
     await waitFor(() =>
       expect(mockFetchStudentGrades).toHaveBeenCalledWith([1]),
     );
+  });
+
+  it('loads the missing grades for an export, retrying earlier failures', async () => {
+    render(<GradebookIndex />, { state: gradesPendingState });
+    fireEvent.click(await screen.findByRole('button', { name: /export/i }));
+    expect(mockFetchStudentGrades).toHaveBeenCalledWith([1], {
+      retryFailed: true,
+    });
   });
 
   it('shows an error toast when grades fail to load', async () => {

@@ -616,6 +616,21 @@ describe('fetchStudentGrades', () => {
     expect(dispatched[0]).toEqual({ type: REQUEST, payload: [2] });
   });
 
+  it('includes students whose last request failed when the export retries them', async () => {
+    const { dispatch, getState } = studentGradesHarness({}, {}, { 1: true });
+    const spy = jest
+      .spyOn(CourseAPI.gradebook, 'grades')
+      .mockResolvedValue({ data: { submissions: [] } } as never);
+
+    await fetchStudentGrades([1, 2], { retryFailed: true })(
+      dispatch,
+      getState,
+      {},
+    );
+
+    expect(spy).toHaveBeenCalledWith([1, 2]);
+  });
+
   it('sends no request when every student is loaded or pending', async () => {
     const { dispatched, dispatch, getState } = studentGradesHarness(
       { 1: [] },

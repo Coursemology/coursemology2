@@ -10,6 +10,8 @@ export interface LoadingToast {
   update: Updater;
   success: Updater;
   error: Updater;
+  /** Closes the toast without a message, e.g. when the work it reports is abandoned. */
+  dismiss: () => void;
 }
 
 const loadingToast = (loadingMessage: string): LoadingToast => {
@@ -33,6 +35,7 @@ const loadingToast = (loadingMessage: string): LoadingToast => {
         render: message,
         closeButton: true,
       }),
+    dismiss: () => toast.dismiss(id),
   };
 };
 

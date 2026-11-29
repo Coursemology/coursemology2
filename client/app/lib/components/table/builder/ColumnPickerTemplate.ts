@@ -25,6 +25,9 @@ interface ColumnPickerTemplate {
   /** Tooltip shown on the direct-export button. */
   directExportTooltip?: string;
 
+  /** Disables the direct-export button, e.g. while an export is preparing. */
+  directExportDisabled?: boolean;
+
   /** Modal title, default "Select columns". */
   dialogTitle?: string;
 
