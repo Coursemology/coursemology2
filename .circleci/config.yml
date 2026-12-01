@@ -3,6 +3,11 @@ version: 2.1
 orbs:
   codecov: codecov/codecov@6.0.0
 
+parameters:
+  dirt_cheap_rocket_version:
+    type: string
+    default: v1.1.0
+
 executors:
   node:
     docker:
@@ -179,11 +184,38 @@ commands:
           environment:
             COLLECT_COVERAGE: false
 
-  serve_static_site:
+  restore_dirt_cheap_rocket_cache:
     steps:
+      - restore_cache:
+          name: Restore dirt-cheap-rocket cache
+          keys:
+            - v1-dirt-cheap-rocket-<< pipeline.parameters.dirt_cheap_rocket_version >>
+
+  # Downloaded once per workflow by build_client rather than by every test container, as GitHub's release
+  # asset storage intermittently serves an XML error page instead of the file.
+  # node --check rejects such a page, so it never reaches the cache.
+  download_and_cache_dirt_cheap_rocket:
+    steps:
+      - restore_dirt_cheap_rocket_cache
+
       - run:
           name: Download dirt-cheap-rocket
-          command: curl https://github.com/Coursemology/dirt-cheap-rocket/releases/latest/download/dirt-cheap-rocket.cjs -o dirt-cheap-rocket.cjs -L
+          command: |
+            if [ ! -f dirt-cheap-rocket.cjs ]; then
+              curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o dirt-cheap-rocket.cjs \
+                https://github.com/Coursemology/dirt-cheap-rocket/releases/download/<< pipeline.parameters.dirt_cheap_rocket_version >>/dirt-cheap-rocket.cjs
+            fi
+            node --check dirt-cheap-rocket.cjs
+
+      - save_cache:
+          paths:
+            - ./dirt-cheap-rocket.cjs
+          key: v1-dirt-cheap-rocket-<< pipeline.parameters.dirt_cheap_rocket_version >>
+
+  serve_static_site:
+    steps:
+      - restore_dirt_cheap_rocket_cache
+
       - run:
           name: Serve static site
           command: node dirt-cheap-rocket.cjs
@@ -264,6 +296,7 @@ jobs:
 
     steps:
       - checkout_with_submodules
+      - download_and_cache_dirt_cheap_rocket
       - rehydrate_node_deps
       - build_and_cache_client
 
