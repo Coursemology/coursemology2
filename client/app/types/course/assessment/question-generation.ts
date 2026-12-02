@@ -1,4 +1,8 @@
-const CODAVERI_TESTCASE_VISIBILITIES = ['public', 'private', 'hidden'] as const;
+export const CODAVERI_TESTCASE_VISIBILITIES = [
+  'public',
+  'private',
+  'hidden',
+] as const;
 export type TestcaseVisibility =
   (typeof CODAVERI_TESTCASE_VISIBILITIES)[number];
 

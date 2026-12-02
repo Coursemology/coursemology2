@@ -69,7 +69,7 @@ const CourseSwitcherPopupMenu = forwardRef<
   const [anchorElement, setAnchorElement] = useState<HTMLElement>();
 
   useImperativeHandle(ref, () => ({
-    open: (e) => setAnchorElement(e.currentTarget),
+    open: (e): void => setAnchorElement(e.currentTarget),
   }));
 
   const isSuperAdmin = user?.role === 'administrator';

@@ -70,7 +70,7 @@ const AssessmentPlagiarismPage: FC = () => {
     );
 
     // clean up poller on unmount
-    return () => {
+    return (): void => {
       if (plagiarismPollerRef.current) {
         clearInterval(plagiarismPollerRef.current);
       }

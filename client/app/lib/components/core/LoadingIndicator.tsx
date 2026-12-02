@@ -43,7 +43,7 @@ const DelayedLoadingIndicator: FC<DelayedLoadingIndicatorProps> = (props) => {
       setIsVisible(true);
     }, delayedForMS);
 
-    return () => clearTimeout(timeoutId);
+    return (): void => clearTimeout(timeoutId);
   }, []);
 
   return isVisible ? <LoadingIndicator {...otherProps} /> : undefined;

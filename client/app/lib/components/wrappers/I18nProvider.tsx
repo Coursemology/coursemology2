@@ -70,7 +70,7 @@ const I18nProvider = (props: I18nProviderProps): JSX.Element => {
       setMessages(loadedMessages);
     })();
 
-    return () => {
+    return (): void => {
       ignore = true;
     };
   }, [localeWithoutRegionCode]);

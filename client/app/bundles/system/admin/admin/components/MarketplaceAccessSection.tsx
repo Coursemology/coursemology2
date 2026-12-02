@@ -226,7 +226,7 @@ const MarketplaceAccessSection = ({
         setIsRefreshing(false);
       });
 
-    return () => {
+    return (): void => {
       cancelled = true;
     };
   }, [ruleVersion]);

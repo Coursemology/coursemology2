@@ -54,7 +54,7 @@ const ScholaisticSettings = (): JSX.Element => {
   const [linkingOrigin, setLinkingOrigin] = useState<string>();
 
   useEffect(() => {
-    if (!linkingOrigin) return () => {};
+    if (!linkingOrigin) return (): void => {};
 
     const handleLinked = (event: MessageEvent<{ type: 'linked' }>): void => {
       if (event.origin !== linkingOrigin || event.data?.type !== 'linked')
@@ -66,7 +66,7 @@ const ScholaisticSettings = (): JSX.Element => {
 
     window.addEventListener('message', handleLinked);
 
-    return () => {
+    return (): void => {
       window.removeEventListener('message', handleLinked);
     };
   }, [linkingOrigin]);

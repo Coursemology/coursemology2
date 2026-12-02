@@ -16,7 +16,7 @@ const CikgoChatsPage = ({ url }: { url: string }): JSX.Element => {
 
     window.addEventListener('message', handleMessage);
 
-    return () => window.removeEventListener('message', handleMessage);
+    return (): void => window.removeEventListener('message', handleMessage);
   }, []);
 
   return <CikgoFramePage url={url} />;

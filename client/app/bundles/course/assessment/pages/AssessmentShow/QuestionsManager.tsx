@@ -61,8 +61,7 @@ const QuestionsManager = (props: QuestionsManagerProps): JSX.Element => {
 
   const handleDrop = (result: DropResult): void => {
     setCurrentDestination(undefined);
-    if (!result.destination || result.destination.droppableId !== 'questions')
-      return;
+    if (result.destination?.droppableId !== 'questions') return;
 
     const sourceIndex = result.source.index;
     const destinationIndex = result.destination.index;
@@ -71,7 +70,7 @@ const QuestionsManager = (props: QuestionsManagerProps): JSX.Element => {
     moveItemAndUpdate(sourceIndex, destinationIndex);
   };
 
-  const removeQuestion = (index: number) => () => {
+  const removeQuestion = (index: number) => (): void => {
     setQuestions((currentQuestions) =>
       produce(currentQuestions, (draft) => {
         draft.splice(index, 1);
@@ -80,12 +79,14 @@ const QuestionsManager = (props: QuestionsManagerProps): JSX.Element => {
     props.setSyncStatus(SYNC_STATUS.Syncing);
   };
 
-  const updateQuestion = (index: number) => (newQuestion: QuestionData) =>
-    setQuestions((currentQuestions) =>
-      produce(currentQuestions, (draft) => {
-        draft[index] = newQuestion;
-      }),
-    );
+  const updateQuestion =
+    (index: number) =>
+    (newQuestion: QuestionData): void =>
+      setQuestions((currentQuestions) =>
+        produce(currentQuestions, (draft) => {
+          draft[index] = newQuestion;
+        }),
+      );
 
   return (
     <DragDropContext

@@ -64,7 +64,7 @@ const translations = defineMessages({
 const ForumTable: FC<Props> = (props) => {
   const { forums } = props;
   const { t } = useTranslation();
-  if (forums && forums.length === 0) {
+  if (forums.length === 0) {
     return <Note message={t(translations.noForum)} />;
   }
 

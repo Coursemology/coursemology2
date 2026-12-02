@@ -32,7 +32,7 @@ const ConvertMcqMrqPrompt = (props: ConvertMcqMrqPromptProps): JSX.Element => {
   const { t } = useTranslation();
   const [converting, setConverting] = useState(false);
 
-  const convert = (unsubmit: boolean, convertUrl?: string) => () => {
+  const convert = (unsubmit: boolean, convertUrl?: string) => (): void => {
     if (!convertUrl)
       throw new Error(
         `Encountered convert URL for MCQ/MRQ ${

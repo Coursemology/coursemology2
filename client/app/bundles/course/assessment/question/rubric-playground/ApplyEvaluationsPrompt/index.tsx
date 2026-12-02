@@ -300,7 +300,7 @@ const ApplyEvaluationsPrompt: FC<ApplyEvaluationsPromptProps> = (props) => {
       });
     }, JOB_POLL_INTERVAL_MS);
 
-    return () => clearInterval(interval);
+    return (): void => clearInterval(interval);
   }, [applyingJobs, activeRubricId, answers, maximumGrade]);
 
   const allSelected =

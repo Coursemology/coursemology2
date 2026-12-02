@@ -143,7 +143,7 @@ const AssessmentSubmissionsIndex: FC = () => {
 
   useEffect(() => {
     dispatch(fetchSubmissions());
-    return () => dispatch(purgeSubmissionStore());
+    return (): void => dispatch(purgeSubmissionStore());
   }, [dispatch]);
 
   const myStudentsExist = submissions.some((s) => s.courseUser.myStudent);

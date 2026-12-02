@@ -45,7 +45,7 @@ export const useSliders = (): UseSlidersHook => {
 
     observer.observe(ref.current);
 
-    return () => observer.disconnect();
+    return (): void => observer.disconnect();
   }, []);
 
   return {

@@ -224,7 +224,7 @@ const SubmissionForm: FC<Props> = (props) => {
     );
 
     // clean up poller on unmount
-    return () => {
+    return (): void => {
       if (feedbackPollerRef.current) {
         clearInterval(feedbackPollerRef.current);
       }

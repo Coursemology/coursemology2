@@ -43,7 +43,7 @@ const usePrompt = (when = true): void => {
   useEffect(() => {
     if (when) window.onbeforeunload = blocker;
 
-    return () => {
+    return (): void => {
       window.onbeforeunload = null;
     };
   }, [when]);

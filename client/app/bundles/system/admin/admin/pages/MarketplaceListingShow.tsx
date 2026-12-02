@@ -193,7 +193,7 @@ const MarketplaceListingShow: FC = () => {
         if (active) setLoading(false);
       });
 
-    return () => {
+    return (): void => {
       active = false;
     };
   }, [listingId]);

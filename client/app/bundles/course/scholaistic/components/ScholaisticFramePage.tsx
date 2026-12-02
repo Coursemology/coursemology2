@@ -17,7 +17,7 @@ const ScholaisticFramePage = ({
   const { t } = useTranslation();
 
   useEffect(() => {
-    if (!onMessage) return () => {};
+    if (!onMessage) return (): void => {};
 
     const handleMessage = ({
       origin,
@@ -30,7 +30,7 @@ const ScholaisticFramePage = ({
 
     window.addEventListener('message', handleMessage);
 
-    return () => window.removeEventListener('message', handleMessage);
+    return (): void => window.removeEventListener('message', handleMessage);
   }, [src, onMessage]);
 
   const frameSrc = useMemo(() => {
@@ -96,7 +96,7 @@ export const useScholaisticFrameEvents = ({
 
     window.addEventListener('message', handleMessage);
 
-    return () => window.removeEventListener('message', handleMessage);
+    return (): void => window.removeEventListener('message', handleMessage);
   });
 };
 

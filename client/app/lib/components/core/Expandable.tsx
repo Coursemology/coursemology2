@@ -49,7 +49,7 @@ const Expandable = (props: ExpandableProps): JSX.Element => {
 
     observer.observe(childRef.current);
 
-    return () => observer.disconnect();
+    return (): void => observer.disconnect();
   }, []);
 
   return (

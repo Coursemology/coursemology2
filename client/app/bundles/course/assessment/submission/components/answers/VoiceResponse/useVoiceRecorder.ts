@@ -47,7 +47,7 @@ const useVoiceRecorder = (questionId: number): VoiceRecorder => {
 
   useEffect(() => {
     isMountedRef.current = true;
-    return () => {
+    return (): void => {
       isMountedRef.current = false;
       // Leaving mid-take discards the recording, as navigating away always has.
       if (!isRecordingHereRef.current) return;

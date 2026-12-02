@@ -97,7 +97,7 @@ const useExportWithGrades = ({
   // its toast shouldn't keep spinning.
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
-  useEffect(() => () => pendingRef.current?.toast.dismiss(), []);
+  useEffect(() => (): void => pendingRef.current?.toast.dismiss(), []);
 
   return { exporting: pending !== null, startExport };
 };

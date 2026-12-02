@@ -101,7 +101,7 @@ const AssessmentCategoriesManager = (props: Props): JSX.Element => {
 
   const vibrate =
     (strength = 100) =>
-    () =>
+    (): boolean =>
       // Vibration will only activate once the user interacts with the page (taps, scrolls,
       // etc.) at least once. This is an expected HTML intervention. Read more:
       // https://html.spec.whatwg.org/multipage/interaction.html#tracking-user-activation

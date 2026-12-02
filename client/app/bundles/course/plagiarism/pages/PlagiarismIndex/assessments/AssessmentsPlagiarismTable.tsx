@@ -173,7 +173,7 @@ const AssessmentsPlagiarismTable: FC = () => {
     assessmentsPollerRef.current = setInterval(() => {
       dispatch(fetchPlagiarismChecks());
     }, ASSESSMENTS_POLL_INTERVAL_MILLISECONDS);
-    return () => {
+    return (): void => {
       if (assessmentsPollerRef.current) {
         clearInterval(assessmentsPollerRef.current);
       }

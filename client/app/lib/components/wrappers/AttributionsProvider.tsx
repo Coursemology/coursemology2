@@ -47,7 +47,7 @@ export const useSetAttributions = (attributions?: Attributions): void => {
   useEffect(() => {
     setAttributions(attributions ?? []);
 
-    return () => setAttributions([]);
+    return (): void => setAttributions([]);
   }, [location.pathname]);
 };
 

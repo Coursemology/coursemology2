@@ -167,7 +167,7 @@ const AnswerEvaluationsTable: FC<AnswerEvaluationsTableProps> = (props) => {
     searchProps: {
       getValue: answerTotalGradeGetter,
     },
-    cell: (answer: AnswerTableEntry) =>
+    cell: (answer: AnswerTableEntry): JSX.Element =>
       answer.evaluation ? (
         <TotalGradeCell answer={answer} maximumTotalGrade={maximumTotalGrade} />
       ) : (

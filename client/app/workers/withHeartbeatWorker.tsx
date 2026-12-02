@@ -79,7 +79,7 @@ const withHeartbeatWorker = <P extends WrappedComponentProps>(
 
       window.addEventListener('beforeunload', terminateWorker);
 
-      return () => {
+      return (): void => {
         window.removeEventListener('beforeunload', terminateWorker);
       };
     }, [sessionId]);

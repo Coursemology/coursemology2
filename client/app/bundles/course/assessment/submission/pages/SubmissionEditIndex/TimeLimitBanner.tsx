@@ -57,7 +57,7 @@ const TimeLimitBanner: FC<Props> = (props) => {
       setCurrentBufferTime(remainingBufferSeconds);
     }, MILLISECONDS_IN_A_SECOND);
 
-    return () => clearInterval(interval);
+    return (): void => clearInterval(interval);
   }, [forceSubmitRemainingTime]);
 
   const isCountingDown = currentRemainingTime >= MILLISECONDS_IN_A_SECOND;

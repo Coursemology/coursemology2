@@ -78,8 +78,7 @@ const DuplicationModeSelector: FC<{
   const dispatch = useAppDispatch();
   const { t } = useTranslation();
 
-  const singleValidMode =
-    modesAllowed && modesAllowed.length === 1 && modesAllowed[0];
+  const singleValidMode = modesAllowed.length === 1 && modesAllowed[0];
 
   useEffect(() => {
     if (singleValidMode) {
