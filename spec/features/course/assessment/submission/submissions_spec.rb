@@ -150,7 +150,7 @@ RSpec.describe 'Course: Assessment: Submissions: Submissions', js: true do
         expect(page).to have_text('Graded, unpublished')
         click_button('Publish Grades')
         accept_prompt
-        wait_for_job
+        expect(page).to have_text('All graded submissions above have been published.')
         expect(page).not_to have_text('Graded, unpublished')
 
         expect(graded_submission.reload).to be_published
@@ -171,7 +171,7 @@ RSpec.describe 'Course: Assessment: Submissions: Submissions', js: true do
 
         click_button('Force Submit Remaining')
         accept_prompt
-        wait_for_job
+        expect(page).to have_text('All unsubmitted submissions above have been successfully submitted and graded.')
 
         expect(page).not_to have_text('Attempting')
         expect(page).not_to have_text('Not Started')
@@ -194,7 +194,7 @@ RSpec.describe 'Course: Assessment: Submissions: Submissions', js: true do
 
         find('.unsubmit-submissions-enabled').click
         accept_confirm_dialog
-        wait_for_job
+        expect(page).to have_text('All submissions above have been successfully unsubmitted.')
         expect(page).not_to have_text('Graded, unpublished')
 
         find('#submission-dropdown-icon').click
@@ -211,7 +211,7 @@ RSpec.describe 'Course: Assessment: Submissions: Submissions', js: true do
 
         find('.delete-submissions-enabled').click
         accept_confirm_dialog
-        wait_for_job
+        expect(page).to have_text('All submissions above have been successfully deleted.')
         expect(page).to have_text('Not Started')
         expect(page).not_to have_text('Attempting')
 
@@ -256,7 +256,6 @@ RSpec.describe 'Course: Assessment: Submissions: Submissions', js: true do
         expect(find_button(delete_btn)).to be_present
         find_button(delete_btn).click
         accept_confirm_dialog
-        wait_for_job
 
         expect(page).to_not have_button(delete_btn)
 
@@ -279,8 +278,7 @@ RSpec.describe 'Course: Assessment: Submissions: Submissions', js: true do
 
         find('.delete-submissions-enabled').click
         accept_confirm_dialog
-        wait_for_job
-        wait_for_page
+        expect(page).to have_text('All submissions above have been successfully deleted.')
         expect(page).to_not have_button(delete_btn)
 
         expect(randomized_assessment.submissions).to be_empty

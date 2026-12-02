@@ -81,6 +81,11 @@ RSpec.describe Course::Assessment::Submission::Koditsu::SubmissionsConcern do
         )
       end
 
+      # Submissions and answers have no guaranteed order, so pick them by student and question.
+      def current_answer_for(submission, question)
+        submission.answers.find_by!(question: question.acting_as, current_answer: true)
+      end
+
       it 'updates all submissions within assessment properly' do
         # replace the user placeholder in json with the data actually used in this spec,
         # which is using given name but generated email through our FactoryBot
@@ -100,23 +105,22 @@ RSpec.describe Course::Assessment::Submission::Koditsu::SubmissionsConcern do
         submissions = current_assessment.submissions.reload
 
         expect(submissions.count).to eq(2)
-        expect(submissions[0].workflow_state).to eq('submitted')
-        expect(submissions[1].workflow_state).to eq('submitted')
+        submission_one = submissions.find_by!(creator: student_one)
+        submission_two = submissions.find_by!(creator: student_two)
+        expect(submission_one.workflow_state).to eq('submitted')
+        expect(submission_two.workflow_state).to eq('submitted')
 
-        student_one_answers = submissions[0].answers
-        student_two_answers = submissions[1].answers
+        expect(current_answer_for(submission_one, question_one).correct).to be_truthy
+        expect(current_answer_for(submission_one, question_two).correct).to be_falsey
 
-        expect(student_one_answers[0].correct).to be_truthy
-        expect(student_one_answers[1].correct).to be_falsey
-
-        expect(student_two_answers[0].correct).to be_falsey
-        expect(student_two_answers[1].correct).to be_falsey
+        expect(current_answer_for(submission_two, question_one).correct).to be_falsey
+        expect(current_answer_for(submission_two, question_two).correct).to be_falsey
 
         first_submission_time = response['data'][0]['questions'][0]['filesSavedAt']
         parsed_submission_time = DateTime.parse(first_submission_time).in_time_zone
 
-        expect(submissions[0].submitted_at).to be_within(1.second).of parsed_submission_time
-        expect(submissions[1].submitted_at).to be_within(1.second).of current_assessment.end_at
+        expect(submission_one.submitted_at).to be_within(1.second).of parsed_submission_time
+        expect(submission_two.submitted_at).to be_within(1.second).of current_assessment.end_at
       end
 
       context 'when the student pressed Submit on Coursemology before the fetch' do
