@@ -249,7 +249,7 @@ const LiveFeedbackStatisticsTable: FC<Props> = (props) => {
         (_, index) => {
           return {
             searchProps: {
-              getValue: (datum) =>
+              getValue: (datum): string =>
                 datum.liveFeedbackData[index]?.[
                   selectedMetric.value as keyof (typeof datum.liveFeedbackData)[number]
                 ]?.toString() ?? '',

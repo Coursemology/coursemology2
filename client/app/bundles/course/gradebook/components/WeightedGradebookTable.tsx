@@ -697,7 +697,7 @@ const WeightedGradebookTable = ({
     observer.observe(row1);
     observer.observe(row2);
     observer.observe(row3);
-    return () => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [visibleCategories, tabs]);
 
   // On expand, glide the focused row to just beneath the header so its
@@ -907,7 +907,7 @@ const WeightedGradebookTable = ({
 
   const columnPicker = useMemo(
     () => ({
-      render: (context: ColumnPickerRenderContext) => (
+      render: (context: ColumnPickerRenderContext): JSX.Element => (
         <WeightedGradebookColumnTree {...context} />
       ),
       locked: lockedColumns,

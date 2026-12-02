@@ -27,7 +27,7 @@ const useRequestGrades = (
       return undefined;
     }
     const timer = setTimeout(request, FIELD_DEBOUNCE_DELAY_MS);
-    return () => clearTimeout(timer);
+    return (): void => clearTimeout(timer);
   }, [key, onRequestGrades]);
 };
 

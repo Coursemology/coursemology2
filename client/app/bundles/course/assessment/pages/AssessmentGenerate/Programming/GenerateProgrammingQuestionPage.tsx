@@ -79,8 +79,7 @@ const areObjectArraysEqual = <T extends object>(
 ): boolean =>
   (array1 === undefined && array2 === undefined) ||
   (array1 !== undefined &&
-    array2 !== undefined &&
-    array1.length === array2.length &&
+    array2?.length === array1.length &&
     // compare each element to see if any are different
     array1
       .map((_, index) =>

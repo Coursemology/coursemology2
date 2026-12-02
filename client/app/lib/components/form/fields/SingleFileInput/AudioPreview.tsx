@@ -23,7 +23,7 @@ const AudioPreview: FC<AudioPreviewProps> = ({ file, url }) => {
     }
     const created = URL.createObjectURL(file);
     setObjectUrl(created);
-    return () => URL.revokeObjectURL(created);
+    return (): void => URL.revokeObjectURL(created);
   }, [file]);
 
   const src = file ? objectUrl : url;

@@ -850,7 +850,7 @@ const GradebookTable = ({
 
   const columnPicker = useMemo(
     () => ({
-      render: (context: ColumnPickerRenderContext) => (
+      render: (context: ColumnPickerRenderContext): JSX.Element => (
         <GradebookColumnTree
           {...context}
           assessments={assessments}
@@ -1033,7 +1033,7 @@ const GradebookTable = ({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(row1);
-    return () => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [visibleCols]);
 
   const headerFitsRef = useRef<Record<string, boolean>>({});

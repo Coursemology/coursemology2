@@ -55,7 +55,7 @@ const AppearOnLeftGutter = (props: ContainerProps): JSX.Element => {
     body.addEventListener('mousemove', watchAndShowSidebar);
     body.addEventListener('mouseleave', watchAndShowSidebar);
 
-    return () => {
+    return (): void => {
       body.removeEventListener('mousemove', watchAndShowSidebar);
       body.removeEventListener('mouseleave', watchAndShowSidebar);
     };
@@ -148,10 +148,13 @@ const SidebarContainer = forwardRef<SidebarContainerRef, SidebarContainerProps>(
     }, [pinned]);
 
     useImperativeHandle(ref, () => ({
-      show: () =>
-        mobile
-          ? setPinned((value) => !value)
-          : document.body.dispatchEvent(new MouseEvent('mousemove')),
+      show: (): void => {
+        if (mobile) {
+          setPinned((value) => !value);
+        } else {
+          document.body.dispatchEvent(new MouseEvent('mousemove'));
+        }
+      },
     }));
 
     useLayoutEffect(() => {

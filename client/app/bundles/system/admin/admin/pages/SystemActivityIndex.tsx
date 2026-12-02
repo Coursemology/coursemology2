@@ -79,7 +79,7 @@ const SystemActivityIndex: FC = () => {
         setLoading(false);
         toast.error(t(translations.fetchFailure));
       });
-    return () => {
+    return (): void => {
       ignore = true;
     };
   }, [granularity, fetchYear, userId]);

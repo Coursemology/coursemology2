@@ -50,14 +50,14 @@ const Option = forwardRef<OptionRef, OptionProps>((props, ref): JSX.Element => {
   }, [originalOption.id]);
 
   useImperativeHandle(ref, () => ({
-    getOption: () => option,
+    getOption: (): OptionEntity => option,
     reset: (): void => {
       setOption(originalOption);
       setToBeDeleted(false);
       reset();
     },
     setError,
-    resetError: () => setError(undefined),
+    resetError: (): void => setError(undefined),
   }));
 
   useEffect(() => {

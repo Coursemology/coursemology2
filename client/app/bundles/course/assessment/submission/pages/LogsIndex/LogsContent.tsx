@@ -18,7 +18,7 @@ const LogsContent: FC<Props> = (props) => {
   const { with: data } = props;
   const { t } = useTranslation();
 
-  if (data && data.length === 0) {
+  if (data.length === 0) {
     return <Note message={<FormattedMessage {...translations.noLogs} />} />;
   }
 

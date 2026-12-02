@@ -63,7 +63,7 @@ const Preload = <Data,>(props: PreloadProps<Data>): JSX.Element => {
       fetch(ignore);
     }
 
-    return () => {
+    return (): void => {
       ignore = true;
       if (timeout) clearTimeout(timeout);
     };

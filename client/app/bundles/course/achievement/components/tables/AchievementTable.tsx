@@ -70,7 +70,7 @@ const AchievementTable: FC<Props> = (props) => {
   const { achievements, permissions, onTogglePublished, isReordering } = props;
   const { t } = useTranslation();
 
-  if (achievements && achievements.length === 0) {
+  if (achievements.length === 0) {
     return <Note message={t(translations.noAchievement)} />;
   }
 

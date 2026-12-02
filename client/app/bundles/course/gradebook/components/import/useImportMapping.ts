@@ -295,7 +295,7 @@ const useImportMapping = (): UseImportMapping => {
         .finally(() => setPreviewing(false));
     }, PREVIEW_DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
+    return (): void => clearTimeout(timer);
   }, [canPreview, buildRequest, dispatch, extractMessage]);
 
   return {

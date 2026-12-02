@@ -132,7 +132,7 @@ const DuplicateConfirmation = ({
         });
     }, JOB_POLL_INTERVAL_MS);
 
-    return () => clearInterval(interval);
+    return (): void => clearInterval(interval);
   }, [jobUrl, n]);
 
   return (

@@ -167,7 +167,7 @@ const buildAst = (tokens: Token[]): FormulaNode => {
   };
   const expect = (type: 'comma' | 'rparen'): void => {
     const t = peek();
-    if (!t || t.type !== type) {
+    if (t?.type !== type) {
       throw new Error(
         type === 'comma'
           ? 'This needs a comma - for example min(level, 25).'
@@ -218,7 +218,7 @@ const buildAst = (tokens: Token[]): FormulaNode => {
 
   const parseFactor = (): FormulaNode => {
     const t = peek();
-    if (t && t.type === 'op' && t.value === '-') {
+    if (t?.type === 'op' && t.value === '-') {
       eat();
       const operand = parseFactor();
       return { type: 'neg', operand };
@@ -229,7 +229,7 @@ const buildAst = (tokens: Token[]): FormulaNode => {
   const parseTerm = (): FormulaNode => {
     let left = parseFactor();
     let t = peek();
-    while (t && t.type === 'op' && (t.value === '*' || t.value === '/')) {
+    while (t?.type === 'op' && (t.value === '*' || t.value === '/')) {
       eat();
       const right = parseFactor();
       const op = t.value as '*' | '/';
@@ -242,7 +242,7 @@ const buildAst = (tokens: Token[]): FormulaNode => {
   parseExpr = (): FormulaNode => {
     let left = parseTerm();
     let t = peek();
-    while (t && t.type === 'op' && (t.value === '+' || t.value === '-')) {
+    while (t?.type === 'op' && (t.value === '+' || t.value === '-')) {
       eat();
       const right = parseTerm();
       const op = t.value as '+' | '-';

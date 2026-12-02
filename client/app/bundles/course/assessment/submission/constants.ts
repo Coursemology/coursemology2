@@ -70,7 +70,7 @@ export const SCRIBING_TOOLS_WITH_LINE_STYLE = ['LINE', 'SHAPE_BORDER'] as const;
 export type ScribingToolWithLineStyle =
   (typeof SCRIBING_TOOLS_WITH_LINE_STYLE)[number];
 
-const SCRIBING_TOOLS = [
+export const SCRIBING_TOOLS = [
   'TYPE',
   'DRAW',
   'LINE',
@@ -85,7 +85,7 @@ const SCRIBING_TOOLS = [
 ] as const;
 export type ScribingTool = (typeof SCRIBING_TOOLS)[number];
 
-const SCRIBING_SHAPES = ['RECT', 'ELLIPSE'] as const;
+export const SCRIBING_SHAPES = ['RECT', 'ELLIPSE'] as const;
 export type ScribingShape = (typeof SCRIBING_SHAPES)[number];
 
 export const defaultPastAnswersDisplayed = 3;

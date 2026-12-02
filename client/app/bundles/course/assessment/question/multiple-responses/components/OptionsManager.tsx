@@ -70,7 +70,7 @@ const OptionsManager = forwardRef<OptionsManagerRef, OptionsManagerProps>(
     };
 
     useImperativeHandle(ref, () => ({
-      getOptions: () =>
+      getOptions: (): OptionEntity[] =>
         options.map((option) => optionRefs.current[option.id].getOption()),
       reset: (): void => {
         options.forEach((option) => optionRefs.current[option.id].reset());
@@ -143,7 +143,7 @@ const OptionsManager = forwardRef<OptionsManagerRef, OptionsManagerProps>(
     };
 
     const deleteDraftHandler =
-      (index: number, id: OptionEntity['id']) => () => {
+      (index: number, id: OptionEntity['id']) => (): void => {
         updateOption((draft) => {
           draft.splice(index, 1);
         });

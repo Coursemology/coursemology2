@@ -13,7 +13,7 @@ export const useDebounce = <T extends (...args: any[]) => any>(
   ]);
   useEffect(() => {
     // To cancel any debounced functions when a page is unmounted
-    return () => debouncedCallback.cancel();
+    return (): void => debouncedCallback.cancel();
   }, [debouncedCallback, delay, ...deps]);
   return debouncedCallback;
 };

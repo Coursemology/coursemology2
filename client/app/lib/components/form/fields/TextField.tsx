@@ -16,12 +16,11 @@ type Value = string | number | null;
 
 type TextFieldTypes = HTMLInputTypeAttribute;
 
-const TEXT_FIELDS = {
-  number: NumberTextField,
-  password: PasswordTextField,
-};
+interface CustomTextFields {
+  number: typeof NumberTextField;
+  password: typeof PasswordTextField;
+}
 
-type CustomTextFields = typeof TEXT_FIELDS;
 type CustomTextFieldTypes = keyof CustomTextFields;
 type TextFieldOf<Type extends TextFieldTypes> =
   Type extends CustomTextFieldTypes ? CustomTextFields[Type] : typeof TextField;

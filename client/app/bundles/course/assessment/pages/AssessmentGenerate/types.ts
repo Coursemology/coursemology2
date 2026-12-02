@@ -5,7 +5,7 @@ import {
   PackageImportResultError,
 } from 'types/course/assessment/question/programming';
 
-const CODAVERI_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export const CODAVERI_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 type Difficulty = (typeof CODAVERI_DIFFICULTIES)[number];
 
 export interface ProgrammingGenerateFormData {

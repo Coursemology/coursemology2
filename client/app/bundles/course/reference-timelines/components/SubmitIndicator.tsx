@@ -40,7 +40,7 @@ const SavedIndicator = (props: SavedIndicatorProps): JSX.Element => {
         updateRelativeDescription();
       }, ANNOUNCE_FLASH_DURATION_MS);
 
-      return () => clearTimeout(timeout);
+      return (): void => clearTimeout(timeout);
     }
 
     const timer = setInterval(
@@ -48,7 +48,7 @@ const SavedIndicator = (props: SavedIndicatorProps): JSX.Element => {
       RELATIVE_TIME_UPDATE_INTERVAL_MS,
     );
 
-    return () => clearInterval(timer);
+    return (): void => clearInterval(timer);
   }, [announcing]);
 
   return announcing ? (

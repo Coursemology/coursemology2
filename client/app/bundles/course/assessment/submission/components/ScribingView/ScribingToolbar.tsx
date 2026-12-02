@@ -372,19 +372,21 @@ const ScribingToolbar: FC<ScribingToolbarProps> = ({ answerId, canvasRef }) => {
   const typePopoverProps = {
     open: popovers.TYPE,
     anchorEl: popoverAnchor,
-    onClickColorPicker: (event) => onClickColorPicker(event, 'TYPE'),
+    onClickColorPicker: (event): void => onClickColorPicker(event, 'TYPE'),
     colorPickerPopoverOpen: colorDropdowns.TYPE,
     colorPickerPopoverAnchorEl: popoverColorPickerAnchor,
-    onRequestCloseColorPickerPopover: () => onRequestCloseColorPicker('TYPE'),
+    onRequestCloseColorPickerPopover: (): void =>
+      onRequestCloseColorPicker('TYPE'),
   };
 
   const drawPopoverProps = {
     open: popovers.DRAW,
     anchorEl: popoverAnchor,
-    onClickColorPicker: (event) => onClickColorPicker(event, 'DRAW'),
+    onClickColorPicker: (event): void => onClickColorPicker(event, 'DRAW'),
     colorPickerPopoverOpen: colorDropdowns.DRAW,
     colorPickerPopoverAnchorEl: popoverColorPickerAnchor,
-    onRequestCloseColorPickerPopover: () => onRequestCloseColorPicker('DRAW'),
+    onRequestCloseColorPickerPopover: (): void =>
+      onRequestCloseColorPicker('DRAW'),
   };
 
   const linePopoverProps = {
@@ -393,7 +395,8 @@ const ScribingToolbar: FC<ScribingToolbarProps> = ({ answerId, canvasRef }) => {
     anchorEl: popoverAnchor,
     colorPickerPopoverOpen: colorDropdowns.LINE,
     colorPickerPopoverAnchorEl: popoverColorPickerAnchor,
-    onRequestCloseColorPickerPopover: () => onRequestCloseColorPicker('LINE'),
+    onRequestCloseColorPickerPopover: (): void =>
+      onRequestCloseColorPicker('LINE'),
   };
 
   const shapePopoverProps = {
@@ -401,20 +404,22 @@ const ScribingToolbar: FC<ScribingToolbarProps> = ({ answerId, canvasRef }) => {
     open: popovers.SHAPE,
     anchorEl: popoverAnchor,
     currentShape: scribing.selectedShape,
-    setSelectedShape: (shape) => setSelectedShape(shape),
-    onClickBorderColorPicker: (event) =>
+    setSelectedShape: (shape): void => setSelectedShape(shape),
+    onClickBorderColorPicker: (event): void =>
       onClickColorPicker(event, 'SHAPE_BORDER'),
     borderColorPickerPopoverOpen: colorDropdowns.SHAPE_BORDER,
     borderColorPickerPopoverAnchorEl: popoverColorPickerAnchor,
-    onRequestCloseBorderColorPickerPopover: () =>
+    onRequestCloseBorderColorPickerPopover: (): void =>
       onRequestCloseColorPicker('SHAPE_BORDER'),
-    onClickFillColorPicker: (event) => onClickColorPicker(event, 'SHAPE_FILL'),
+    onClickFillColorPicker: (event): void =>
+      onClickColorPicker(event, 'SHAPE_FILL'),
     fillColorPickerPopoverOpen: colorDropdowns.SHAPE_FILL,
     fillColorPickerPopoverAnchorEl: popoverColorPickerAnchor,
     noFillValue: scribing.hasNoFill,
-    noFillOnCheck: (checked) =>
-      dispatch(scribingActions.setNoFill({ answerId, hasNoFill: checked })),
-    onRequestCloseFillColorPickerPopover: () =>
+    noFillOnCheck: (checked): void => {
+      dispatch(scribingActions.setNoFill({ answerId, hasNoFill: checked }));
+    },
+    onRequestCloseFillColorPickerPopover: (): void =>
       onRequestCloseColorPicker('SHAPE_FILL'),
   };
 

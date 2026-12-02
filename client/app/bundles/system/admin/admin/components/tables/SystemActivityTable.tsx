@@ -92,8 +92,8 @@ const SystemActivityTable: FC<SystemActivityTableProps> = (props) => {
           : label,
       // The export keeps the asterisk, without the tooltip.
       csvTitle: index === inProgressIndex ? `${label}*` : undefined,
-      accessorFn: (row) => row.counts[index],
-      cell: (row) => row.counts[index]?.toLocaleString() ?? '—',
+      accessorFn: (row): number | null => row.counts[index],
+      cell: (row): string => row.counts[index]?.toLocaleString() ?? '—',
       className: 'px-2 text-right tabular-nums',
       sortable: true,
       sortProps: {
@@ -102,7 +102,7 @@ const SystemActivityTable: FC<SystemActivityTableProps> = (props) => {
         ),
       },
       csvDownloadable: true,
-      csvValue: (value: number | null) => value?.toString() ?? '',
+      csvValue: (value: number | null): string => value?.toString() ?? '',
     }),
   );
 

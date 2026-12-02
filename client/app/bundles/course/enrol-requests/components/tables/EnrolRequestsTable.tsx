@@ -78,7 +78,7 @@ const EnrolRequestsTable: FC<Props> = (props) => {
   const defaultTimelineAlgorithm = sharedData.defaultTimelineAlgorithm;
   let columns: TableColumns[] = [];
 
-  if (enrolRequests && enrolRequests.length === 0) {
+  if (enrolRequests.length === 0) {
     return (
       <Note
         message={t(translations.noEnrolRequests, {

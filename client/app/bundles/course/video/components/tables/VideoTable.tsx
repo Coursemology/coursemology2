@@ -62,7 +62,7 @@ const VideoTable: FC<Props> = (props) => {
   const { t } = useTranslation();
   const videoMetadata = useAppSelector(getVideoMetadata);
 
-  if (videos && videos.length === 0) {
+  if (videos.length === 0) {
     return <Note message={t(translations.noVideo)} />;
   }
 

@@ -124,7 +124,7 @@ const ProgrammingForm = (props: ProgrammingFormProps): JSX.Element => {
             data.question.hasSubmissions &&
             isPackageFieldsDirty(data, rawData)
           ) {
-            setPending(() => () => submitForm(rawData));
+            setPending(() => (): Promise<void> => submitForm(rawData));
           } else {
             submitForm(rawData);
           }

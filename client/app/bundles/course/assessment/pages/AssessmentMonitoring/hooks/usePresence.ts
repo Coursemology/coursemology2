@@ -38,7 +38,7 @@ const usePresence = (snapshot: Snapshot, callbacks: Callbacks): Presence => {
 
     setPresence(currentPresence);
 
-    return () => clearTimeout(timeout);
+    return (): void => clearTimeout(timeout);
   }, [snapshot.lastHeartbeatAt, presence]);
 
   return presence;

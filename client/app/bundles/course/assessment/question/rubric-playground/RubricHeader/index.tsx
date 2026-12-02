@@ -192,7 +192,7 @@ const RubricHeader: FC<RubricHeaderProps> = (props) => {
     );
 
     // clean up poller on unmount
-    return () => {
+    return (): void => {
       if (exportJobPollerRef.current) {
         clearInterval(exportJobPollerRef.current);
       }

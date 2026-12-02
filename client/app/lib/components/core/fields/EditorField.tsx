@@ -64,7 +64,7 @@ const useLazyMode = (language: LanguageMode): boolean => {
       setLoading(false);
     })();
 
-    return () => {
+    return (): void => {
       ignore = true;
     };
   }, [language]);

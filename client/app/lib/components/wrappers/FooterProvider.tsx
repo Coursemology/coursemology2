@@ -31,7 +31,7 @@ export const useSetFooter = (enabled: boolean): void => {
   useEffect(() => {
     setFooter(enabled);
 
-    return () => setFooter(true);
+    return (): void => setFooter(true);
   }, [location.pathname]);
 };
 

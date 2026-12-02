@@ -136,7 +136,7 @@ const GenerateProgrammingExportDialog: FC<Props> = (props) => {
 
   useEffect(() => {
     interval.current = setInterval(pollQuestionExportJobs, 5000);
-    return () => {
+    return (): void => {
       if (interval.current) {
         clearInterval(interval.current);
       }

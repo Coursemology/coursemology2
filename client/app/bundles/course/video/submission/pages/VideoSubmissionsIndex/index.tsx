@@ -74,8 +74,7 @@ const VideoSubmissionsIndex: FC<Props> = (props) => {
       })} ${data?.videoTitle ? `- ${data.videoTitle}` : ''}`}
       unpadded
     >
-      {data &&
-        data.myStudentSubmissions.length === 0 &&
+      {data?.myStudentSubmissions.length === 0 &&
         data.studentSubmissions.length === 0 &&
         data.phantomStudentSubmissions.length === 0 && (
           <Note message={intl.formatMessage(translations.noVideoSubmission)} />

@@ -70,7 +70,7 @@ const InstanceUserRoleRequestsTable: FC<Props> = (props) => {
     return '';
   }, [approvedRoleRequests, rejectedRoleRequests, pendingRoleRequests]);
 
-  if (roleRequests && roleRequests.length === 0) {
+  if (roleRequests.length === 0) {
     return (
       <Note
         message={t(translations.noEnrolRequests, {
