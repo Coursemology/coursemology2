@@ -176,7 +176,7 @@ module.exports = {
     {
       files: ['*.ts', '*.tsx'],
       extends: [
-        'airbnb-typescript',
+        './.eslintrc.airbnb-typescript.js',
         'eslint:recommended',
         'plugin:prettier/recommended',
         'plugin:react/recommended',
@@ -185,19 +185,21 @@ module.exports = {
       ],
       parser: '@typescript-eslint/parser',
       parserOptions: {
-        allowAutomaticSingleRunInference: true,
         project: './tsconfig.json',
         tsconfigRootDir: __dirname,
         sourceType: 'module',
       },
       plugins: ['react-hooks'],
       rules: {
-        '@typescript-eslint/no-unused-vars': ['warn', { args: 'none' }],
+        '@typescript-eslint/no-unused-vars': [
+          'warn',
+          { args: 'none', caughtErrors: 'none' },
+        ],
         'no-unused-vars': 'off',
         'react-hooks/rules-of-hooks': 'warn',
         'react/react-in-jsx-scope': 'off',
         'no-param-reassign': 'off',
-        '@typescript-eslint/ban-types': [
+        '@typescript-eslint/no-restricted-types': [
           'error',
           {
             types: {
@@ -235,7 +237,6 @@ module.exports = {
                 ].join('\n'),
               },
             },
-            extendDefaults: false,
           },
         ],
         '@typescript-eslint/consistent-type-definitions': [
