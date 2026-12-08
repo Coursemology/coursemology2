@@ -160,14 +160,9 @@ class Course::Assessment::AssessmentsController < Course::Assessment::Controller
 
   def invite_to_koditsu
     return render_koditsu_v1_retired if current_course.koditsu_v1_linked?
+    return head(:bad_request) unless koditsu_invitable?
 
-    is_course_koditsu_enabled = current_course.component_enabled?(Course::KoditsuPlatformComponent)
-    is_assessment_koditsu_enabled = @assessment.koditsu_assessment_id && @assessment.is_koditsu_enabled
-    is_koditsu_enabled = is_course_koditsu_enabled && is_assessment_koditsu_enabled
-
-    return head(:bad_request) unless is_koditsu_enabled
-
-    status, response = send_invitation_for_koditsu_assessment(@assessment)
+    status, response = send_invitation_for_koditsu_assessment(@assessment, selected_koditsu_invitees)
 
     return head(:bad_request) unless [201, 207].include?(status)
 
@@ -176,6 +171,15 @@ class Course::Assessment::AssessmentsController < Course::Assessment::Controller
     else
       head :bad_request
     end
+  end
+
+  # The students that staff choose from when inviting users to this Koditsu assessment.
+  def koditsu_invitees
+    authorize!(:invite_to_koditsu, @assessment)
+    return render_koditsu_v1_retired if current_course.koditsu_v1_linked?
+    return head(:bad_request) unless koditsu_invitable?
+
+    @students = current_course.course_users.students.includes(:groups, user: :emails).order_alphabetically
   end
 
   # Reorder questions for an assessment
@@ -463,6 +467,22 @@ class Course::Assessment::AssessmentsController < Course::Assessment::Controller
 
     ActiveModel::Type::Boolean.new.cast(assessment_fields[:is_koditsu_enabled]).present? !=
       @assessment.attribute_in_database(:is_koditsu_enabled).present?
+  end
+
+  def koditsu_invitable?
+    is_course_koditsu_enabled = current_course.component_enabled?(Course::KoditsuPlatformComponent)
+    is_assessment_koditsu_enabled = @assessment.koditsu_assessment_id && @assessment.is_koditsu_enabled
+
+    is_course_koditsu_enabled && is_assessment_koditsu_enabled
+  end
+
+  # Staff are always invited, so that they keep their access to the assessment on Koditsu. Students are invited only
+  # when selected.
+  def selected_koditsu_invitees
+    course_users = current_course.course_users
+    selected_students = course_users.students.where(id: params.require(:course_user_ids))
+
+    course_users.where.not(role: :student).or(selected_students)
   end
 
   def create_koditsu_invitation_job

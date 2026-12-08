@@ -114,9 +114,28 @@ export default class AssessmentsAPI extends BaseCourseAPI {
     );
   }
 
-  inviteToKoditsu(assessmentId) {
+  /**
+   * Invites the given students, and all staff, to the assessment on Koditsu.
+   *
+   * @param {number} assessmentId
+   * @param {number[]} courseUserIds the students to invite
+   */
+  inviteToKoditsu(assessmentId, courseUserIds) {
     return this.client.post(
       `${this.#urlPrefix}/${assessmentId}/invite_to_koditsu`,
+      { course_user_ids: courseUserIds },
+    );
+  }
+
+  /**
+   * Fetches the students that can be invited to the assessment on Koditsu.
+   *
+   * @return {Promise}
+   * success response: { invitees: KoditsuInviteeData[] }
+   */
+  fetchKoditsuInvitees(assessmentId) {
+    return this.client.get(
+      `${this.#urlPrefix}/${assessmentId}/koditsu_invitees`,
     );
   }
 

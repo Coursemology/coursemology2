@@ -4604,6 +4604,21 @@
   "course.assessments.index.view": {
     "defaultMessage": "View"
   },
+  "course.assessments.index.inviteToKoditsuHint": {
+    "defaultMessage": "Select the students to invite. Course staff are always invited."
+  },
+  "course.assessments.index.inviteNStudentsToKoditsu": {
+    "defaultMessage": "Invite ({n})"
+  },
+  "course.assessments.index.searchKoditsuInvitees": {
+    "defaultMessage": "Search by name or email"
+  },
+  "course.assessments.index.noStudentsToInviteToKoditsu": {
+    "defaultMessage": "There are no students in this course to invite."
+  },
+  "course.assessments.index.fetchKoditsuInviteesFailure": {
+    "defaultMessage": "Could not load the students to invite. Please try again."
+  },
   "course.asssessment.submission.submit": {
     "defaultMessage": "Submit"
   },

@@ -251,6 +251,14 @@ export interface AssessmentDeleteResult {
   redirect: string;
 }
 
+// A student who can be invited to a Koditsu assessment; `id` is the course user's.
+export interface KoditsuInviteeData {
+  id: number;
+  name: string;
+  email: string;
+  groups: string[];
+}
+
 export interface QuestionOrderPostData {
   question_order: QuestionData['id'][];
 }
