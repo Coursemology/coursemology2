@@ -50,6 +50,13 @@ RSpec.describe Course::Assessment::AssessmentsController, type: :controller do
       end
     end
 
+    describe '#koditsu_invitees' do
+      it 'refuses in a course linked to Koditsu v1' do
+        get :koditsu_invitees, as: :json, params: { course_id: course, id: assessment }
+        expect_retired
+      end
+    end
+
     describe '#update' do
       def update_koditsu_mode(enabled, target = assessment)
         patch :update, as: :json, params: {

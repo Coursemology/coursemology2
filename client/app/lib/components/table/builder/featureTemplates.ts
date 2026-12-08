@@ -39,6 +39,12 @@ export interface IndexingTemplate<D extends Data> {
   // Hides the select-all checkbox in the row-selector column header while
   // keeping the per-row checkboxes. No effect unless `rowSelectable` is set.
   hideSelectAll?: boolean;
+  // Rows for which this returns true start out selected. Read once, when the
+  // table mounts, so render the table only once its data has loaded.
+  initiallySelected?: (datum: D) => boolean;
+  // Called with the IDs (from `getRowId`) of the selected rows whenever the
+  // selection changes, and once on mount.
+  onSelectionChange?: (selectedRowIds: string[]) => void;
 }
 
 export interface FilterTemplate {

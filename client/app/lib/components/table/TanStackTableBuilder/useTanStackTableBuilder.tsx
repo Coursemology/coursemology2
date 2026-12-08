@@ -55,7 +55,28 @@ const useTanStackTableBuilder = <D extends object>(
 
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [rowSelection, setRowSelection] = useState({});
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>(
+    () => {
+      const { rowSelectable, initiallySelected } = props.indexing ?? {};
+      if (!rowSelectable || !initiallySelected) return {};
+
+      return Object.fromEntries(
+        props.data
+          .filter(
+            (datum) =>
+              initiallySelected(datum) &&
+              (typeof rowSelectable !== 'function' || rowSelectable(datum)),
+          )
+          .map((datum) => [props.getRowId(datum), true]),
+      );
+    },
+  );
+
+  useEffect(() => {
+    props.indexing?.onSelectionChange?.(
+      Object.keys(rowSelection).filter((id) => rowSelection[id]),
+    );
+  }, [rowSelection]);
 
   const initialSortState = useMemo<SortingState>(
     () =>

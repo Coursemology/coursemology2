@@ -292,6 +292,7 @@ Rails.application.routes.draw do
           post 'unblock_monitor', on: :member
           put 'sync_with_koditsu', on: :member
           post 'invite_to_koditsu', on: :member
+          get 'koditsu_invitees', on: :member
           get :requirements, on: :member
           get :statistics, on: :member
           get :plagiarism, on: :member

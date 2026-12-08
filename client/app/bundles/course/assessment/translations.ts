@@ -189,6 +189,27 @@ const translations = defineMessages({
       'There is a problem in inviting users to Koditsu. \
     Please try again later',
   },
+  inviteToKoditsuHint: {
+    id: 'course.assessments.index.inviteToKoditsuHint',
+    defaultMessage:
+      'Select the students to invite. Course staff are always invited.',
+  },
+  inviteNStudentsToKoditsu: {
+    id: 'course.assessments.index.inviteNStudentsToKoditsu',
+    defaultMessage: 'Invite ({n})',
+  },
+  searchKoditsuInvitees: {
+    id: 'course.assessments.index.searchKoditsuInvitees',
+    defaultMessage: 'Search by name or email',
+  },
+  noStudentsToInviteToKoditsu: {
+    id: 'course.assessments.index.noStudentsToInviteToKoditsu',
+    defaultMessage: 'There are no students in this course to invite.',
+  },
+  fetchKoditsuInviteesFailure: {
+    id: 'course.assessments.index.fetchKoditsuInviteesFailure',
+    defaultMessage: 'Could not load the students to invite. Please try again.',
+  },
   needsPasswordToAccess: {
     id: 'course.assessments.index.needsPasswordToAccess',
     defaultMessage: 'You will need a password to access this assessment.',

@@ -6,6 +6,7 @@ import {
   AssessmentsListData,
   AssessmentUnlockRequirements,
   FetchAssessmentData,
+  KoditsuInviteeData,
 } from 'types/course/assessment/assessments';
 
 import CourseAPI from 'api/course';
@@ -133,13 +134,27 @@ export const syncWithKoditsu = async (assessmentId: number): Promise<void> => {
   }
 };
 
-export const inviteToKoditsu = async (assessmentId: number): Promise<void> => {
+export const inviteToKoditsu = async (
+  assessmentId: number,
+  courseUserIds: number[],
+): Promise<void> => {
   try {
-    await CourseAPI.assessment.assessments.inviteToKoditsu(assessmentId);
+    await CourseAPI.assessment.assessments.inviteToKoditsu(
+      assessmentId,
+      courseUserIds,
+    );
   } catch (error) {
     if (error instanceof AxiosError) throw error.response?.data?.errors;
     throw error;
   }
+};
+
+export const fetchKoditsuInvitees = async (
+  assessmentId: number,
+): Promise<KoditsuInviteeData[]> => {
+  const response =
+    await CourseAPI.assessment.assessments.fetchKoditsuInvitees(assessmentId);
+  return response.data.invitees;
 };
 
 export const deleteAssessment = async (

@@ -10,6 +10,25 @@ RSpec.describe Course::Assessment::KoditsuAssessmentInvitationConcern do
 
     let!(:dummy_controller) { self.class::DummyController.new }
 
+    describe '#send_invitation_for_koditsu_assessment' do
+      let(:course) { create(:course) }
+      let(:assessment) { create(:assessment, course: course, end_at: 1.day.from_now, koditsu_assessment_id: 'id') }
+      let!(:students) { create_list(:course_student, 2, course: course) }
+
+      it 'invites everyone in the course when no course users are given, as the scheduled invitation does' do
+        payloads = []
+        allow(KoditsuAsyncApiService).to receive(:new) do |_path, payload|
+          payloads << payload
+          instance_double(KoditsuAsyncApiService, post: [201, 'data' => []])
+        end
+
+        dummy_controller.send(:send_invitation_for_koditsu_assessment, assessment)
+
+        expect(payloads.sole[:users].pluck(:email)).to match_array(course.course_users.map { |cu| cu.user.email })
+        expect(payloads.sole[:users].size).to eq(students.size + 1) # The course's creator is its owner.
+      end
+    end
+
     context 'upon receiving all success response from API call' do
       let(:response) do
         JSON.parse(

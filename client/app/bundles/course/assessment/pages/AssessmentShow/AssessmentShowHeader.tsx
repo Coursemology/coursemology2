@@ -22,12 +22,11 @@ import { SUPPORT_EMAIL } from 'lib/constants/sharedConstants';
 import toast from 'lib/hooks/toast';
 import useTranslation from 'lib/hooks/useTranslation';
 
-import {
-  deleteAssessment,
-  inviteToKoditsu,
-} from '../../operations/assessments';
+import { deleteAssessment } from '../../operations/assessments';
 import translations from '../../translations';
 import { ACTION_LABELS } from '../AssessmentsIndex/ActionButtons';
+
+import InviteToKoditsuPrompt from './prompts/InviteToKoditsuPrompt';
 
 interface AssessmentShowHeaderProps {
   with: AssessmentData;
@@ -39,7 +38,7 @@ const AssessmentShowHeader = (
   const { with: assessment } = props;
   const { t } = useTranslation();
   const [deleting, setDeleting] = useState(false);
-  const [inviting, setInviting] = useState(false);
+  const [invitingToKoditsu, setInvitingToKoditsu] = useState(false);
   const [publishedToMarketplace, setPublishedToMarketplace] = useState(
     assessment.isPublishedToMarketplace,
   );
@@ -140,27 +139,22 @@ const AssessmentShowHeader = (
 
       {assessment.permissions.canInviteToKoditsu &&
         assessment.isKoditsuAssessmentEnabled && (
-          <Tooltip disableInteractive title={t(translations.inviteToKoditsu)}>
-            <IconButton
-              aria-label={t(translations.inviteToKoditsu)}
-              disabled={inviting}
-              onClick={() => {
-                setInviting(true);
+          <>
+            <Tooltip disableInteractive title={t(translations.inviteToKoditsu)}>
+              <IconButton
+                aria-label={t(translations.inviteToKoditsu)}
+                onClick={() => setInvitingToKoditsu(true)}
+              >
+                <PersonAdd />
+              </IconButton>
+            </Tooltip>
 
-                return toast
-                  .promise(inviteToKoditsu(assessment.id), {
-                    pending: t(translations.invitingUserToKoditsu),
-                    success: t(translations.invitingUserToKoditsuSuccess),
-                  })
-                  .catch(() => {
-                    toast.error(t(translations.invitingUserToKoditsuFailure));
-                  })
-                  .finally(() => setInviting(false));
-              }}
-            >
-              <PersonAdd />
-            </IconButton>
-          </Tooltip>
+            <InviteToKoditsuPrompt
+              assessmentId={assessment.id}
+              onClose={() => setInvitingToKoditsu(false)}
+              open={invitingToKoditsu}
+            />
+          </>
         )}
 
       {assessment.permissions.canPublishToMarketplace && (

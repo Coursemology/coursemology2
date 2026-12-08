@@ -4580,6 +4580,21 @@
   "course.assessments.index.view": {
     "defaultMessage": "查看"
   },
+  "course.assessments.index.inviteToKoditsuHint": {
+    "defaultMessage": "选择要邀请的学生。课程教职人员始终会被邀请。"
+  },
+  "course.assessments.index.inviteNStudentsToKoditsu": {
+    "defaultMessage": "邀请 ({n})"
+  },
+  "course.assessments.index.searchKoditsuInvitees": {
+    "defaultMessage": "按姓名或电子邮件搜索"
+  },
+  "course.assessments.index.noStudentsToInviteToKoditsu": {
+    "defaultMessage": "本课程中没有可邀请的学生。"
+  },
+  "course.assessments.index.fetchKoditsuInviteesFailure": {
+    "defaultMessage": "无法加载可邀请的学生。请重试。"
+  },
   "course.asssessment.submission.submit": {
     "defaultMessage": "提交"
   },
