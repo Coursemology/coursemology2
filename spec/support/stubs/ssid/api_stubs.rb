@@ -15,9 +15,46 @@ module Ssid::ApiStubs
     }.to_json
   }.freeze
 
-  UPLOAD_ANSWERS_SUCCESS = {
+  GET_PRESIGNED_UPLOAD_URL_SUCCESS = {
+    status: 200,
+    body: {
+      payload: {
+        data: {
+          url: 'http://localhost:53897/',
+          fields: { 'key' => '185ek301-eecb-44ce-838e-bf1234f990e1/upload-id', 'policy' => 'base64encodedpolicy' }
+        }
+      },
+      messages: []
+    }.to_json
+  }.freeze
+
+  S3_UPLOAD_SUCCESS = {
     status: 204,
     body: nil
+  }.freeze
+
+  FETCH_UPLOAD_STATUS_PROCESSING = {
+    status: 200,
+    body: {
+      payload: { data: { status: 'processing', updated_at: '2026-04-24T13:52:28.582641Z' } },
+      messages: []
+    }.to_json
+  }.freeze
+
+  FETCH_UPLOAD_STATUS_SUCCESSFUL = {
+    status: 200,
+    body: {
+      payload: { data: { status: 'successful', updated_at: '2026-04-24T13:52:28.582641Z' } },
+      messages: []
+    }.to_json
+  }.freeze
+
+  FETCH_UPLOAD_STATUS_FAILED = {
+    status: 200,
+    body: {
+      payload: { data: { status: 'failed', updated_at: '2026-04-24T13:52:28.582641Z' } },
+      messages: []
+    }.to_json
   }.freeze
 
   SEND_PLAGIARISM_CHECK_SUCCESS = {
