@@ -44,3 +44,23 @@ The edit command uses the editor set in `$VISUAL` or `$EDITOR`. For example, if 
 ```bash
 EDITOR="code --wait" bundle exec rails credentials:edit --environment <environment>
 ```
+
+## Smoke testing after a rotation
+
+After rotating a credential, run this on the deployed instance to send a light, read-only request with each credential:
+
+```bash
+bundle exec rake credentials:smoke_test
+
+# Or only the checks you need, by name (see CredentialsSmokeTest::CHECKS)
+bundle exec rake 'credentials:smoke_test[keycloak,s3]'
+```
+
+Each check prints one JSON line to stdout (`"status"` is `pass`, `fail` or `skip`), and the task exits with status 1 if any check fails. In production, each failure is also reported to Rollbar.
+
+- **The credentials file is checked first,** before the app boots: a missing key or file otherwise leaves the credentials silently empty. A key that does not match the file never reaches the task: Rails raises `ActiveSupport::MessageEncryptor::InvalidMessage` while loading rake tasks, and the command exits with status 1.
+- **Every check sends what the file holds,** so a check whose credentials are still placeholders (`REDACTED`) fails like a rejected one.
+- **Some checks are skipped with a reason:** reCAPTCHA, which cannot be checked without a solved challenge, and ScholAistic and Cikgo, which have no read-only endpoint yet.
+- **The Rollbar check needs an access token with `read` scope** as well as `post_server_item`.
+
+When you add a credential, add a check for it in `lib/tasks/credentials/smoke_test.rake`.
