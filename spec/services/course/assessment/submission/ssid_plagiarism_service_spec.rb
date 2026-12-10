@@ -15,6 +15,7 @@ RSpec.describe Course::Assessment::Submission::SsidPlagiarismService do
     let(:stubs) { Faraday::Adapter::Test::Stubs.new }
     let(:connection) do
       Faraday.new(url: 'http://localhost:53897') do |builder|
+        builder.request :multipart
         builder.adapter :test, stubs
       end
     end
@@ -38,36 +39,145 @@ RSpec.describe Course::Assessment::Submission::SsidPlagiarismService do
     end
 
     describe '#start_plagiarism_check' do
-      before do
-        stubs.post('/folders') do
-          [Ssid::ApiStubs::CREATE_FOLDER_SUCCESS[:status],
-           { 'Content-Type': 'application/json' },
-           Ssid::ApiStubs::CREATE_FOLDER_SUCCESS[:body]]
-        end
-        stubs.post(/folders\/.*\/submissions/) do |env|
-          expect(env[:url].to_s).to include("/folders/#{assessment.ssid_folder_id}/submissions")
-          [Ssid::ApiStubs::UPLOAD_ANSWERS_SUCCESS[:status],
-           { 'Content-Type': 'application/json' },
-           Ssid::ApiStubs::UPLOAD_ANSWERS_SUCCESS[:body]]
-        end
-        stubs.post(/folders\/.*\/plagiarism-checks/) do |env|
-          expect(env[:url].to_s).to include("/folders/#{assessment.ssid_folder_id}/plagiarism-checks")
-          [Ssid::ApiStubs::SEND_PLAGIARISM_CHECK_SUCCESS[:status],
-           { 'Content-Type': 'application/json' },
-           Ssid::ApiStubs::SEND_PLAGIARISM_CHECK_SUCCESS[:body]]
-        end
-        stubs.get(/folders\/.*\/plagiarism-checks/) do |env|
-          expect(env[:url].to_s).to include("/folders/#{assessment.ssid_folder_id}/plagiarism-checks")
-          [Ssid::ApiStubs::FETCH_PLAGIARISM_CHECK_SUCCESSFUL[:status],
-           { 'Content-Type': 'application/json' },
-           Ssid::ApiStubs::FETCH_PLAGIARISM_CHECK_SUCCESSFUL[:body]]
+      # Records the SSID and S3 calls in order, so examples can check that the scan waits for the upload.
+      let(:requests) { [] }
+      let(:upload_statuses) { [Ssid::ApiStubs::FETCH_UPLOAD_STATUS_SUCCESSFUL] }
+      let(:presigned_upload) { Ssid::ApiStubs::GET_PRESIGNED_UPLOAD_URL_SUCCESS }
+
+      def json_response(stub)
+        [stub[:status], { 'Content-Type': 'application/json' }, stub[:body]]
+      end
+
+      def stub_create_folder
+        stubs.post('/folders') { json_response(Ssid::ApiStubs::CREATE_FOLDER_SUCCESS) }
+      end
+
+      def stub_presigned_upload
+        stubs.post(/folders\/.*\/uploads/) do |env|
+          expect(env[:url].path).to eq("/folders/#{assessment.ssid_folder_id}/uploads")
+          requests << :presign
+          json_response(presigned_upload)
         end
       end
 
-      it 'completes similarity check successfully' do
-        subject.start_plagiarism_check
-        response = subject.fetch_plagiarism_check_result
-        expect(response['status']).to eq('successful')
+      def stub_s3_upload
+        stubs.post('/') do |env|
+          body = env[:body].read
+          expect(body).to include('base64encodedpolicy')
+          expect(body.index('name="policy"')).to be < body.index('name="file"')
+          requests << :s3_upload
+          [Ssid::ApiStubs::S3_UPLOAD_SUCCESS[:status], {}, Ssid::ApiStubs::S3_UPLOAD_SUCCESS[:body]]
+        end
+      end
+
+      # Replies with each status in turn, then repeats the last one.
+      def stub_upload_status
+        statuses = upload_statuses.dup
+        stubs.get(/folders\/.*\/uploads\/latest/) do |env|
+          expect(env[:url].path).to eq("/folders/#{assessment.ssid_folder_id}/uploads/latest")
+          requests << :upload_status
+          json_response((statuses.size > 1) ? statuses.shift : statuses.first)
+        end
+      end
+
+      def stub_scan
+        stubs.post(/folders\/.*\/plagiarism-checks/) do |env|
+          expect(env[:url].to_s).to include("/folders/#{assessment.ssid_folder_id}/plagiarism-checks")
+          requests << :scan
+          json_response(Ssid::ApiStubs::SEND_PLAGIARISM_CHECK_SUCCESS)
+        end
+      end
+
+      before do
+        allow_any_instance_of(described_class).to receive(:sleep)
+        stub_create_folder
+        stub_presigned_upload
+      end
+
+      context 'when SSID imports the upload' do
+        let(:upload_statuses) do
+          [Ssid::ApiStubs::FETCH_UPLOAD_STATUS_PROCESSING, Ssid::ApiStubs::FETCH_UPLOAD_STATUS_SUCCESSFUL]
+        end
+
+        before do
+          stub_s3_upload
+          stub_upload_status
+          stub_scan
+          stubs.get(/folders\/.*\/plagiarism-checks/) do |env|
+            expect(env[:url].to_s).to include("/folders/#{assessment.ssid_folder_id}/plagiarism-checks")
+            json_response(Ssid::ApiStubs::FETCH_PLAGIARISM_CHECK_SUCCESSFUL)
+          end
+        end
+
+        it 'starts the scan only after the upload is imported' do
+          subject.start_plagiarism_check
+          expect(requests).to eq([:presign, :s3_upload, :upload_status, :upload_status, :scan])
+
+          response = subject.fetch_plagiarism_check_result
+          expect(response['status']).to eq('successful')
+        end
+      end
+
+      context 'when the submissions are split across several zip files' do
+        let(:zip_file) { File.join(Rails.root, 'spec/fixtures/course/ssid/submissions.zip') }
+
+        before do
+          allow_any_instance_of(Course::Assessment::Submission::SsidZipDownloadService).
+            to receive(:download_and_zip).and_return([zip_file, zip_file])
+          stub_s3_upload
+          stub_upload_status
+          stub_scan
+        end
+
+        it 'uploads each zip file to its own presigned URL and waits for each import' do
+          subject.start_plagiarism_check
+          expect(requests).to eq(
+            [:presign, :s3_upload, :upload_status, :presign, :s3_upload, :upload_status, :scan]
+          )
+        end
+      end
+
+      context 'when SSID fails to import the upload' do
+        let(:upload_statuses) { [Ssid::ApiStubs::FETCH_UPLOAD_STATUS_FAILED] }
+
+        before do
+          stub_s3_upload
+          stub_upload_status
+        end
+
+        it 'raises without starting the scan' do
+          expect { subject.start_plagiarism_check }.to raise_error(SsidError)
+          expect(requests).not_to include(:scan)
+        end
+      end
+
+      context 'when SSID does not finish importing the upload in time' do
+        let(:upload_statuses) { [Ssid::ApiStubs::FETCH_UPLOAD_STATUS_PROCESSING] }
+
+        before do
+          stub_const("#{described_class}::UPLOAD_IMPORT_TIMEOUT", 0.seconds)
+          # With no time to wait, polling again means the deadline was ignored; fail instead of looping forever.
+          allow_any_instance_of(described_class).to receive(:sleep).and_raise('polled past the import deadline')
+          stub_s3_upload
+          stub_upload_status
+        end
+
+        it 'raises without starting the scan' do
+          expect { subject.start_plagiarism_check }.to raise_error(SsidError)
+          expect(requests).not_to include(:scan)
+        end
+      end
+
+      context 'when the presigned URL is not on the upload whitelist' do
+        let(:presigned_upload) do
+          { status: 200,
+            body: { payload: { data: { url: 'https://untrusted.example.com/', fields: {} } } }.to_json }
+        end
+
+        it 'raises without uploading the submissions' do
+          expect { subject.start_plagiarism_check }.to raise_error(SsidError)
+          expect(requests).to eq([:presign])
+        end
       end
     end
 

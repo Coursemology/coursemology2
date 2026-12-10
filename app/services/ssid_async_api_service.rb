@@ -9,6 +9,12 @@ class SsidAsyncApiService
     Rails.application.credentials.dig(:ssid, :api_key)
   end
 
+  # Presigned upload URLs come from SSID's response body, so only send submissions to hosts we expect.
+  def self.upload_url_allowed?(url)
+    pattern = Rails.application.credentials.dig(:ssid, :upload_whitelist_pattern)
+    pattern.present? && Regexp.new(pattern).match?(url)
+  end
+
   def initialize(api_namespace, payload, url = nil)
     @api_namespace = api_namespace
     @payload = payload
@@ -25,8 +31,7 @@ class SsidAsyncApiService
     [500, nil]
   end
 
-  def post_multipart(file_path)
-    form_data = { 'file' => Faraday::Multipart::FilePart.new(file_path, 'application/zip') }
+  def post_multipart(form_data)
     response = connection.post(@api_namespace) do |req|
       req.body = form_data
     end
