@@ -324,9 +324,13 @@ jobs:
       # https://manpages.ubuntu.com/manpages/jammy/man1/apt-transport-mirror.1.html
       # Plain HTTP like Ubuntu's defaults: apt verifies the signed Release files, and HTTPS mirrors fail
       # whenever their certificate chains to a root newer than the image's CA store.
+      # Pipelining is off because some mirrors answer pipelined requests out of step, so each package receives another
+      # package's file and fails its size check (Acquire::http::Pipeline-Depth in
+      # https://manpages.ubuntu.com/manpages/jammy/man5/apt.conf.5.html).
       - run:
           name: Set up Ubuntu archive mirror fallback
           command: |
+            echo 'Acquire::http::Pipeline-Depth "0";' | sudo tee /etc/apt/apt.conf.d/99no-pipelining
             sudo mkdir -p /etc/apt/mirrors
             for host in archive security; do
               printf '%s\tpriority:%d\n' \
