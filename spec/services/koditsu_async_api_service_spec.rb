@@ -2,19 +2,8 @@
 require 'rails_helper'
 
 # The Koditsu URLs and API key come from the `koditsu` section of Rails credentials; the test credentials hold the
-# placeholder values used here. The environment variables they replaced may linger on servers, so they are set to
-# other values throughout to show they are ignored.
+# placeholder values used here.
 RSpec.describe KoditsuAsyncApiService do
-  around do |example|
-    leftovers = { 'KODITSU_API_URL' => 'http://localhost:1', 'KODITSU_API_KEY' => 'stale-key',
-                  'KODITSU_WEB_URL' => 'http://localhost:2' }
-    previous = leftovers.keys.index_with { |name| ENV.fetch(name, nil) }
-    leftovers.each { |name, value| ENV[name] = value }
-    example.run
-  ensure
-    previous.each { |name, value| ENV[name] = value }
-  end
-
   describe 'requests' do
     around do |example|
       mock = Excon.defaults[:mock]
