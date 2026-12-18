@@ -206,6 +206,7 @@
   "resolutions": {
     "cheerio": "1.0.0-rc.10",
     "sharp": "^0.35.5",
+    "uuid": "^11.1.1",
     "websocket-driver": "^0.8.2"
   },
   "license": "MIT",
