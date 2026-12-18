@@ -226,6 +226,18 @@ RSpec.describe Course::Assessment::ProgrammingPackage do
       expect(files_under(parent)).to contain_exactly('destination', 'destination/kept.txt')
     end
 
+    # An existing folder beside the destination whose name starts with the destination's, as in CVE-2026-85396.
+    # The entry is nested, because folders are made before rubyzip, which also skips such an entry since 3.4.0.
+    it 'writes nothing to a folder beside the destination that shares its name as a prefix' do
+      beside = File.join(parent, 'destination_evil')
+      FileUtils.mkdir_p(beside)
+
+      zip_with('../destination_evil/nested/file.txt' => 'x', 'kept.txt' => 'y').unzip_file(destination)
+
+      expect(files_under(beside)).to be_empty
+      expect(files_under(destination)).to contain_exactly('kept.txt')
+    end
+
     it 'writes nothing through a symlink in the destination that leads out of it' do
       outside = File.join(parent, 'outside')
       FileUtils.mkdir_p([outside, destination])
