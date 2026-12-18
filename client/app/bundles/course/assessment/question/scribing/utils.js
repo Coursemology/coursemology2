@@ -1,11 +1,9 @@
 import { getAssessmentId, getCourseId } from 'lib/helpers/url-helpers';
-import history from 'lib/history';
 
 /**
  * Redirects to the assessment show page.
  */
 export const redirectToAssessment = () => {
-  history.push(`/courses/${getCourseId()}/assessments/${getAssessmentId()}`);
   window.location.href = `/courses/${getCourseId()}/assessments/${getAssessmentId()}`;
 };
 

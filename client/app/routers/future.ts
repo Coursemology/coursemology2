@@ -12,14 +12,16 @@ type RouterFutureFlags = NonNullable<
  * traceable to a single flag and revertable on its own. Both `createBrowserRouter`
  * call sites share this constant so the two routers can never drift apart.
  *
- * Note router tests mount a bare MemoryRouter, never a data router,
- * so they cannot exercise these flags at all.
+ * Most router tests mount a bare MemoryRouter, never a data router, so they
+ * cannot exercise these flags. `__test__/navigation.test.tsx` runs the real
+ * route trees on a data router, with `v7_relativeSplatPath` off and on.
  */
 export const ROUTER_FUTURE_FLAGS = {
   v7_fetcherPersist: true,
   v7_normalizeFormMethod: true,
   v7_skipActionErrorRevalidation: true,
   v7_partialHydration: true,
+  v7_relativeSplatPath: true,
 } satisfies Partial<RouterFutureFlags>;
 
 export default ROUTER_FUTURE_FLAGS;

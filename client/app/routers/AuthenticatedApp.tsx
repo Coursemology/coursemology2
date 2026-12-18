@@ -17,7 +17,7 @@ import courselessRouter from './courseless';
 import { ROUTER_FUTURE_FLAGS } from './future';
 import createAppRouter from './router';
 
-const authenticatedRouter: Translated<RouteObject[]> = (t) =>
+export const authenticatedRouter: Translated<RouteObject[]> = (t) =>
   createAppRouter([
     courseRouter(t),
     // The admin panels are their own layouts (a sidebar beside the courseless header), like courses, so they sit

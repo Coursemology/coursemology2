@@ -3,9 +3,15 @@ import { createMockAdapter } from 'mocks/axiosMock';
 import { dispatch } from 'store';
 
 import CourseAPI from 'api/course';
-import history from 'lib/history';
 
 import { createScribingQuestion, updateScribingQuestion } from '../operations';
+import { redirectToAssessment } from '../utils';
+
+// jsdom can't follow the full page load that `redirectToAssessment` triggers.
+jest.mock('../utils', () => ({
+  ...jest.requireActual('../utils'),
+  redirectToAssessment: jest.fn(),
+}));
 
 // Mock axios
 const client = CourseAPI.assessment.question.scribing.client;
@@ -13,7 +19,7 @@ const mock = createMockAdapter(client);
 
 beforeEach(() => {
   mock.reset();
-  jest.spyOn(history, 'push').mockImplementation();
+  jest.mocked(redirectToAssessment).mockClear();
 });
 
 const assessmentId = '2';
@@ -21,7 +27,6 @@ const scribingId = '3';
 
 const createResponseUrl = `/courses/${global.courseId}/assessments/${assessmentId}/question/scribing`;
 const updateResponseUrl = `/courses/${global.courseId}/assessments/${assessmentId}/question/scribing/${scribingId}`;
-const redirectUrl = `/courses/${global.courseId}/assessments/${assessmentId}`;
 const newUrl = `/courses/${global.courseId}/assessments/${assessmentId}/question/scribing/${scribingId}/new`;
 const editUrl = `/courses/${global.courseId}/assessments/${assessmentId}/question/scribing/${scribingId}/edit`;
 
@@ -52,7 +57,7 @@ describe('createScribingQuestion', () => {
 
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith(processedMockFields);
-      expect(history.push).toHaveBeenCalledWith(redirectUrl);
+      expect(redirectToAssessment).toHaveBeenCalledTimes(1);
     });
   });
 });
@@ -70,7 +75,7 @@ describe('updateScribingQuestion', () => {
 
     await waitFor(() => {
       expect(spy).toHaveBeenCalledWith(scribingId, processedMockFields);
-      expect(history.push).toHaveBeenCalledWith(redirectUrl);
+      expect(redirectToAssessment).toHaveBeenCalledTimes(1);
     });
   });
 });

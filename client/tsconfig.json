@@ -4,7 +4,6 @@
     "allowSyntheticDefaultImports": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
-    "baseUrl": "app",
     "checkJs": false,
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
@@ -18,7 +17,7 @@
       "es2018.intl"
     ],
     "module": "esnext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "noErrorTruncation": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitAny": false,
@@ -27,10 +26,11 @@
     "noUnusedParameters": false,
     "outDir": "dist",
     "paths": {
-      "lib/*": ["lib/*"],
-      "course/*": ["bundles/course/*"],
-      "test-utils": ["utilities/test-utils"],
-      "mocks/*": ["__test__/mocks/*"]
+      "*": ["./app/*"],
+      "lib/*": ["./app/lib/*"],
+      "course/*": ["./app/bundles/course/*"],
+      "test-utils": ["./app/utilities/test-utils"],
+      "mocks/*": ["./app/__test__/mocks/*"]
     },
     "pretty": true,
     "resolveJsonModule": true,

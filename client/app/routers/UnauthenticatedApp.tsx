@@ -12,7 +12,7 @@ import { ROUTER_FUTURE_FLAGS } from './future';
 import { protectedRoutes } from './redirects';
 import createAppRouter from './router';
 
-const unauthenticatedRouter: Translated<RouteObject[]> = (t) =>
+export const unauthenticatedRouter: Translated<RouteObject[]> = (t) =>
   createAppRouter([
     protectedRoutes,
     {
