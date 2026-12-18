@@ -2,7 +2,6 @@ import { createMockAdapter } from 'mocks/axiosMock';
 import { dispatch } from 'store';
 
 import CourseAPI from 'api/course';
-import history from 'lib/history';
 
 import { createResponse } from '../responses';
 
@@ -12,7 +11,6 @@ const mockNavigate = jest.fn();
 
 beforeEach(() => {
   mock.reset();
-  jest.spyOn(history, 'push').mockImplementation();
 });
 
 const surveyId = '2';

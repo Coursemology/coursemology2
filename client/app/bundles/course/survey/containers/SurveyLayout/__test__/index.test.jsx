@@ -2,7 +2,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { mount } from 'enzyme';
 
 import storeCreator from 'course/survey/store';
-import history from 'lib/history';
 
 import SurveyLayout from '../index';
 
@@ -33,12 +32,10 @@ describe.skip('<SurveyLayout />', () => {
     const surveyId = surveys[0].id.toString();
     const indexPageUrl = '/courses/0/surveys';
     const showPageUrl = `/courses/0/surveys/${surveyId}/`;
-    history.push(indexPageUrl);
-    history.push(showPageUrl);
     const store = storeCreator({ surveys: { surveys } });
 
     const surveyLayout = mount(
-      <MemoryRouter initialEntries={[history]}>
+      <MemoryRouter initialEntries={[indexPageUrl, showPageUrl]}>
         <SurveyLayout />
       </MemoryRouter>,
       buildContextOptions(store),
