@@ -150,18 +150,15 @@ commands:
             sed -i 's/host.docker.internal/localhost/g' coursemology_realm.json
             sed -i 's/\"postgres\"/\"ubuntu\"/g' coursemology_realm.json
       - run:
-          name: Add env file to authentication folder
+          name: Add env and keycloak.conf files to authentication folder
           working_directory: authentication
           command: |
             touch .env
             echo KC_NETWORK_MODE="container:$(docker ps -q --filter ancestor=pgvector/pgvector:pg16)" >> .env
-            echo KC_DB="postgres" >> .env
             echo KC_DB_URL="jdbc:postgresql://localhost:5432/coursemology_keycloak" >> .env
-            echo KC_DB_USERNAME="ubuntu" >> .env
-            echo KC_DB_PASSWORD="" >> .env
-            echo KC_HOSTNAME="localhost" >> .env
             echo KEYCLOAK_ADMIN="admin" >> .env
             echo KEYCLOAK_ADMIN_PASSWORD="password" >> .env
+            sed 's/^db-username=.*/db-username=ubuntu/' keycloak.conf.example > keycloak.conf
       - run:
           name: Build authentication image
           working_directory: authentication

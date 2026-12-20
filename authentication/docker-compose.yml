@@ -3,15 +3,16 @@ services:
   coursemology_auth:
     container_name: coursemology_authentication
     network_mode: ${KC_NETWORK_MODE}
-    ports: 
+    ports:
       - 8443:8443
+    volumes:
+      - ./keycloak.conf:/opt/keycloak/conf/keycloak.conf:ro
     environment:
-      - KC_DB=${KC_DB}
+      # Server options are in keycloak.conf, as in production. Don't add other KC_* variables
+      # here: they override the file, even when empty.
       - KC_DB_URL=${KC_DB_URL}
-      - KC_DB_USERNAME=${KC_DB_USERNAME}
-      - KC_DB_PASSWORD=${KC_DB_PASSWORD}
-      - KC_HOSTNAME=${KC_HOSTNAME}
+      # Keycloak 24 reads these only from the environment, and only while the master realm has no users.
       - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN}
       - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD}
     image: coursemology_auth
-    command: start-dev --import-realm --http-port=8443 #--log-level=ALL
+    command: start-dev --import-realm #--log-level=ALL
