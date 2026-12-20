@@ -23,7 +23,9 @@ These commands should be run with the working directory `coursemology2/authentic
    cp keycloak.conf.example keycloak.conf
    ```
 
-   As in production, Keycloak's server options (database user, hostname, port) are in `keycloak.conf`, and only the database URL and the first admin's credentials come from `.env`. If `keycloak.conf` is missing, Docker creates an empty directory in its place and Keycloak fails to start: delete the directory and copy the file.
+   As in production, Keycloak's server options (database user, hostname, port, the first admin) are in `keycloak.conf`, and only the database URL comes from `.env`. If `keycloak.conf` is missing, Docker creates an empty directory in its place and Keycloak fails to start: delete the directory and copy the file.
+
+   Keycloak 26 migrates a database created by an earlier version on its first start, and the migration can't be undone. To keep a Keycloak 24 database for other branches, copy it first, for example `createdb -T coursemology_keycloak coursemology_keycloak_24` while Keycloak is stopped.
 
 4. Create an empty coursemology_keycloak database in postgresql by running the following command
 
@@ -79,9 +81,9 @@ For certain operations within Coursemology (such as adding/editing instances), t
 
 1. Sign-in to the Keycloak admin authentication page
 
-> Username: `admin` (defined in `KEYCLOAK_ADMIN` inside ./.env)
+> Username: `admin` (defined in `bootstrap-admin-username` inside ./keycloak.conf)
 >
-> Password: `password` (defined in `KEYCLOAK_ADMIN_PASSWORD` inside ./.env)
+> Password: `password` (defined in `bootstrap-admin-password` inside ./keycloak.conf)
 
 2. Navigate to [the Coursemology realm](http://localhost:8443/admin/master/console/#/coursemology), or by choosing `coursemology` in the top-left dropdown box
 
