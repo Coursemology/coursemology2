@@ -11,8 +11,5 @@ services:
       # Server options are in keycloak.conf, as in production. Don't add other KC_* variables
       # here: they override the file, even when empty.
       - KC_DB_URL=${KC_DB_URL}
-      # Keycloak 24 reads these only from the environment, and only while the master realm has no users.
-      - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN}
-      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD}
     image: coursemology_auth
     command: start-dev --import-realm #--log-level=ALL

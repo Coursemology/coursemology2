@@ -143,6 +143,8 @@ commands:
           working_directory: authentication
           command: |
             sed -i '/ports:/,+1d' docker-compose.yml
+            # Remote Docker can't bind-mount files from the primary container; keycloak.conf is copied into the image instead.
+            sed -i '/volumes:/,+1d' docker-compose.yml
       - run:
           name: Update realm config files
           working_directory: authentication/import
@@ -156,9 +158,8 @@ commands:
             touch .env
             echo KC_NETWORK_MODE="container:$(docker ps -q --filter ancestor=pgvector/pgvector:pg16)" >> .env
             echo KC_DB_URL="jdbc:postgresql://localhost:5432/coursemology_keycloak" >> .env
-            echo KEYCLOAK_ADMIN="admin" >> .env
-            echo KEYCLOAK_ADMIN_PASSWORD="password" >> .env
             sed 's/^db-username=.*/db-username=ubuntu/' keycloak.conf.example > keycloak.conf
+            echo 'COPY keycloak.conf /opt/keycloak/conf/keycloak.conf' >> Dockerfile
       - run:
           name: Build authentication image
           working_directory: authentication

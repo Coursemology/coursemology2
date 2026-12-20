@@ -17,8 +17,9 @@ module ApplicationAuthenticationConcern
     User.joins(:emails).where('user_emails.email = ?', token[:email]).first if token
   end
 
+  # Keycloak 26 dropped the session_state claim; sid carries the same value, and Keycloak 24 sends both.
   def current_session_id
-    @current_session_id ||= current_decoded_token&.[](:session_state)
+    @current_session_id ||= current_decoded_token&.[](:sid) || current_decoded_token&.[](:session_state)
   end
 
   def token_from_request

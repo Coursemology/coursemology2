@@ -1,4 +1,2 @@
 KC_NETWORK_MODE="bridge"
 KC_DB_URL="jdbc:postgresql://host.docker.internal/coursemology_keycloak"
-KEYCLOAK_ADMIN="admin"
-KEYCLOAK_ADMIN_PASSWORD="password"

@@ -1,7 +1,7 @@
 # Keycloak server options for local development, laid out like production's keycloak.conf.
 # Copy to keycloak.conf, which is gitignored. In values, escape $ as \$ and \ as \\.
 # KC_DB_URL is in .env, as in production, where Terraform sets it.
-# Production differs in hostname-url and hostname-admin-url, proxy-headers=xforwarded and port 80.
+# Production differs in hostname (a full https URL), proxy-headers=xforwarded and port 80.
 db=postgres
 db-username=postgres
 db-password=
@@ -9,3 +9,8 @@ hostname=localhost
 http-port=8443
 health-enabled=true
 metrics-enabled=true
+# As in production for now: user sessions stay in memory, so a restart signs everyone out.
+features-disabled=persistent-user-sessions
+# Creates a temporary admin, only on the first start against an empty database.
+bootstrap-admin-username=admin
+bootstrap-admin-password=password
