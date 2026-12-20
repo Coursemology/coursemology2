@@ -71,6 +71,7 @@ node_modules
 # Ignore env files
 .env
 .env.*
+/authentication/keycloak.conf
 
 # Ignore Playwright results
 test-results/

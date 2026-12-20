@@ -16,11 +16,14 @@ These commands should be run with the working directory `coursemology2/authentic
    docker build -t coursemology_auth .
    ```
 
-3. Run the following command to initialize `.env` files over here
+3. Run the following commands to initialize the `.env` and `keycloak.conf` files over here
 
    ```
    cp env .env
+   cp keycloak.conf.example keycloak.conf
    ```
+
+   As in production, Keycloak's server options (database user, hostname, port) are in `keycloak.conf`, and only the database URL and the first admin's credentials come from `.env`. If `keycloak.conf` is missing, Docker creates an empty directory in its place and Keycloak fails to start: delete the directory and copy the file.
 
 4. Create an empty coursemology_keycloak database in postgresql by running the following command
 
@@ -59,7 +62,20 @@ The local setup requires the authentication provider container to connect to the
 
   ```
 
-For certain operations within Coursemology (such as adding/editing instances), you must ensure that the client_secret defined in the Rails credentials matches with the settings inside Keycloak. To do so, you can simply do the following instructions:
+### The realm import
+
+`import/coursemology_realm.json` holds two realms. `coursemology` mirrors production's realm, without the external services (Cikgo, Codaveri, Koditsu), and `coursemology_test` is what the specs use. Keycloak imports them only into a database that doesn't have them yet; realms that already exist are left alone. To pick up a changed realm file, rebuild the image (the Dockerfile copies the file into it), then start over with an empty database:
+
+```
+docker compose down
+docker build -t coursemology_auth .
+psql -d postgres -c "DROP DATABASE coursemology_keycloak;" -c "CREATE DATABASE coursemology_keycloak;"
+docker compose up
+```
+
+### The backend client's secret
+
+For certain operations within Coursemology (such as adding/editing instances), the client_secret defined in the Rails credentials must match the settings inside Keycloak. The realm import carries no real secret (`coursemology-backend`'s is a masked placeholder), so after a new setup, copy the secret across with the following instructions:
 
 1. Sign-in to the Keycloak admin authentication page
 
