@@ -66,7 +66,7 @@ The local setup requires the authentication provider container to connect to the
 
 ### The realm import
 
-`import/coursemology_realm.json` holds two realms. `coursemology` mirrors production's realm, without the external services (Cikgo, Codaveri, Koditsu), and `coursemology_test` is what the specs use. Keycloak imports them only into a database that doesn't have them yet; realms that already exist are left alone. To pick up a changed realm file, rebuild the image (the Dockerfile copies the file into it), then start over with an empty database:
+`import/coursemology_realm.json` holds two realms. `coursemology` mirrors production's realm, without the external services (Cikgo, Codaveri, Koditsu), and `coursemology_test` is what the specs use. Both are built from the same production realm, so specs sign in through the same flows as development. The test realm differs only in its name, its app URL (`http://localhost:3200`), its database (`coursemology_test`), in reloading a cached user whose username or email changed in the database, since specs reuse user IDs, and in keeping cached users for a second instead of a minute. Keycloak imports them only into a database that doesn't have them yet; realms that already exist are left alone. To pick up a changed realm file, rebuild the image (the Dockerfile copies the file into it), then start over with an empty database:
 
 ```
 docker compose down
